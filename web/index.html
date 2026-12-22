@@ -669,6 +669,16 @@
   <!-- ========================================================= -->
   <!-- APPLICATION + FIREBASE + HIGH-OUTPUT WEB AUDIO ENGINE     -->
   <!-- ========================================================= -->
+  <script>
+    window.__firebase_config = JSON.stringify({
+      apiKey: "AIzaSyBs9ioqwHr1iQvdaVaNOvsjF72lSVhN-cw",
+      authDomain: "gen-lang-client-0998304845.firebaseapp.com",
+      projectId: "gen-lang-client-0998304845",
+      storageBucket: "gen-lang-client-0998304845.firebasestorage.app",
+      messagingSenderId: "902063057361",
+      appId: "1:902063057361:web:90049e57441e6c354658f0"
+    });
+  </script>
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
@@ -963,7 +973,7 @@
       if (!state.user || !db) return;
 
       // RULE 1 & 2: Strict public paths, simple collection() queries, filter in memory
-      const profilesRef = collection(db, 'artifacts', appId, 'public', 'data', 'saah_profiles');
+      const profilesRef = collection(db, 'accounts');
       onSnapshot(profilesRef, (snap) => {
         state.profiles = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         if (!state.myUsername) {
@@ -977,13 +987,13 @@
         }
       }, (err) => console.error('Profiles listener error:', err));
 
-      const connRef = collection(db, 'artifacts', appId, 'public', 'data', 'saah_connections');
+      const connRef = collection(db, 'connections');
       onSnapshot(connRef, (snap) => {
         state.connections = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         renderPeopleUI();
       }, (err) => console.error('Connections listener error:', err));
 
-      const ringsRef = collection(db, 'artifacts', appId, 'public', 'data', 'saah_rings');
+      const ringsRef = collection(db, 'rings');
       onSnapshot(ringsRef, (snap) => {
         state.rings = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         handleIncomingAndOutgoingRings();
@@ -1043,7 +1053,7 @@
           return;
         }
         // Log into existing username from this device
-        await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'saah_profiles', existing.id), {
+        await updateDoc(doc(db, 'accounts', existing.id), {
           uid: state.user.uid,
           updatedAt: Date.now()
         });
@@ -1051,11 +1061,12 @@
         renderPeopleUI();
         showToast(`مرحباً بعودتك @${raw}`);
       } else {
-        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'saah_profiles', raw), {
+        await setDoc(doc(db, 'accounts', raw), {
           username: raw,
           pin: pin || '',
           uid: state.user.uid,
-          createdAt: Date.now()
+          createdAtMillis: Date.now(),
+          updatedAtMillis: Date.now()
         });
         state.myUsername = raw;
         renderPeopleUI();
@@ -1123,11 +1134,13 @@
     window.sendConnectionRequest = async function (targetUsername) {
       if (!state.user || !state.myUsername || !db) return;
       const connId = [state.myUsername, targetUsername].sort().join('__');
-      await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'saah_connections', connId), {
-        from: state.myUsername,
-        to: targetUsername,
+      await setDoc(doc(db, 'connections', connId), {
+        fromUsername: state.myUsername,
+        toUsername: targetUsername,
+        participantUids: [state.user.uid, targetUsername],
         status: 'pending',
-        createdAt: Date.now()
+        createdAtMillis: Date.now(),
+        updatedAtMillis: Date.now()
       });
       document.getElementById('search-user-input').value = '';
       document.getElementById('search-results-container').classList.add('hidden');
@@ -1136,9 +1149,9 @@
 
     window.respondToRequest = async function (connId, accept) {
       if (!state.user || !db) return;
-      await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'saah_connections', connId), {
+      await updateDoc(doc(db, 'connections', connId), {
         status: accept ? 'approved' : 'declined',
-        updatedAt: Date.now()
+        updatedAtMillis: Date.now()
       });
       showToast(accept ? 'تمت الموافقة على الإضافة' : 'تم رفض الطلب');
     };
@@ -1167,11 +1180,11 @@
       }
 
       try {
-        const docRef = await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'saah_rings'), {
+        const docRef = await addDoc(collection(db, 'rings'), {
           fromUsername: state.myUsername,
           toUsername: state.activeTargetUsername,
           status: 'ringing',
-          createdAt: Date.now()
+          createdAtMillis: Date.now()
         });
         state.activeOutgoingRingId = docRef.id;
       } catch (e) {
@@ -1335,9 +1348,9 @@
 
       if (state.activeAlarmContext && state.activeAlarmContext.type === 'remote' && state.activeAlarmContext.ringDocId && db && state.user) {
         try {
-          await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'saah_rings', state.activeAlarmContext.ringDocId), {
+          await updateDoc(doc(db, 'rings', state.activeAlarmContext.ringDocId), {
             status: 'dismissed',
-            dismissedAt: Date.now()
+            dismissedAtMillis: Date.now()
           });
         } catch (e) { console.error(e); }
       }
