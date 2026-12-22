@@ -147,8 +147,9 @@ class FirestoreRepository private constructor(context: Context) {
 
                     db.collection(COL_ACCOUNTS).document(uid).set(accountData)
                         .addOnSuccessListener {
-                            setActiveUid(uid, clean)
                             val profile = UserProfile(clean, clean, uid, now, now)
+                            _currentProfile.value = profile
+                            setActiveUid(uid, clean)
                             onResult(Result.success(profile))
                         }
                         .addOnFailureListener { err ->
@@ -187,7 +188,6 @@ class FirestoreRepository private constructor(context: Context) {
                 if (!MessageDigest.isEqual(expectedHash, candidateHash)) {
                     onResult(Result.failure(IllegalStateException("كلمة المرور غير صحيحة")))
                 } else {
-                    setActiveUid(uid, clean)
                     val profile = UserProfile(
                         id = clean,
                         username = clean,
@@ -195,6 +195,8 @@ class FirestoreRepository private constructor(context: Context) {
                         createdAtMillis = doc.getLong("createdAtMillis") ?: 0L,
                         updatedAtMillis = doc.getLong("updatedAtMillis") ?: 0L
                     )
+                    _currentProfile.value = profile
+                    setActiveUid(uid, clean)
                     onResult(Result.success(profile))
                 }
             }
@@ -204,6 +206,7 @@ class FirestoreRepository private constructor(context: Context) {
     }
 
     fun signOut() {
+        _currentProfile.value = null
         setActiveUid(null, null)
         connsListener?.remove()
         ringsListener?.remove()
