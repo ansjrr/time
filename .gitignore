@@ -18,3 +18,6 @@ local.properties
 debug.keystore
 .android-preview/
 *-debug.log
+*-firebase-adminsdk-*.json
+public/assets/aistudio/*.json
+

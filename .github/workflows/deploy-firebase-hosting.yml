@@ -1,4 +1,4 @@
-name: Deploy Website to Firebase Hosting
+name: Deploy Website & APK to Firebase Hosting
 
 on:
   push:
@@ -25,6 +25,28 @@ jobs:
             echo "configured=false" >> "$GITHUB_OUTPUT"
             echo "Add FIREBASE_SERVICE_ACCOUNT in GitHub Repository Secrets to enable Firebase Hosting deploy."
           fi
+
+      - name: Set up JDK 21
+        if: steps.check_secret.outputs.configured == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Build APK for direct hosting download
+        if: steps.check_secret.outputs.configured == 'true'
+        continue-on-error: true
+        run: |
+          yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          if [ -f debug.keystore.base64 ]; then
+            base64 -d debug.keystore.base64 > debug.keystore
+          elif [ ! -f debug.keystore ]; then
+            keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          chmod +x ./gradlew
+          ./gradlew :app:assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk web/saah-app.apk
 
       - name: Deploy to Firebase Hosting (Live)
         if: steps.check_secret.outputs.configured == 'true'
