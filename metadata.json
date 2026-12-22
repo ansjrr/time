@@ -1,0 +1,6 @@
+{
+  "name": "ساعة",
+  "description": "تطبيق منبّه ومؤقت بتصميم Liquid Glass مع ميزة التنبيه عن بُعد السحابية اللحظية.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

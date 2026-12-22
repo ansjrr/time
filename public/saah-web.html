@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ساعة — نسخة الويب</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Outfit:wght@200;300;400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --bg: #090A0D; --text: #F3F4F6; --muted: #9CA3AF; --accent: #E57336;
+      --glass: rgba(24, 26, 32, 0.65); --border: rgba(255, 255, 255, 0.08);
+    }
+    body { margin: 0; background: var(--bg); color: var(--text); font-family: 'IBM Plex Sans Arabic', sans-serif; min-height: 100dvh; }
+    .glass { background: var(--glass); backdrop-filter: blur(28px); border: 1px solid var(--border); }
+    .num { font-family: 'Outfit', sans-serif; font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="flex items-center justify-center p-5">
+  <div class="w-full max-w-[440px] glass rounded-[32px] p-6 space-y-5">
+    <div class="flex items-center justify-between">
+      <h1 class="text-xl font-semibold">ساعة — لوحة التنبيه عن بُعد</h1>
+      <span id="status-badge" class="text-xs text-[#9CA3AF]">غير متصل</span>
+    </div>
+
+    <div id="auth-box" class="space-y-3">
+      <p class="text-xs text-[#9CA3AF] leading-relaxed">
+        سجّل الدخول بنفس حساب Google المستخدم في تطبيق أندرويد "ساعة" لمزامنة الأشخاص وإرسال التنبيهات لحظياً.
+      </p>
+      <button id="login-btn" class="w-full py-3.5 rounded-full font-semibold text-sm text-white" style="background: var(--accent);">
+        تسجيل الدخول بحساب Google
+      </button>
+    </div>
+
+    <div id="app-box" class="hidden space-y-4">
+      <div class="flex items-center justify-between p-3.5 rounded-2xl bg-white/5 border border-white/10">
+        <div>
+          <div class="text-[11px] text-[#9CA3AF]">حسابك الحالي</div>
+          <div id="my-handle" class="text-sm font-semibold text-[#E57336]" dir="ltr">@...</div>
+        </div>
+        <button id="logout-btn" class="px-3 py-1.5 rounded-full bg-white/10 text-xs">خروج</button>
+      </div>
+
+      <div id="in-app-banner" class="hidden p-3 rounded-2xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs text-center font-medium"></div>
+
+      <div id="contacts-list" class="space-y-2.5"></div>
+    </div>
+  </div>
+
+  <!-- Connect to the exact same Firebase project & named database as the Android app -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, collection, query, where, onSnapshot, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // Fill with your Firebase Web App config from Firebase Console (Project: gen-lang-client-0998304845)
+    const FIREBASE_WEB_CONFIG = {
+      apiKey: "YOUR_FIREBASE_WEB_API_KEY",
+      authDomain: "gen-lang-client-0998304845.firebaseapp.com",
+      projectId: "gen-lang-client-0998304845"
+    };
+    const DATABASE_ID = "ai-studio-android-de1a97f2-190f-4b6f-b016-fdc275714dc4";
+
+    const app = initializeApp(FIREBASE_WEB_CONFIG);
+    const auth = getAuth(app);
+    const db = getFirestore(app, DATABASE_ID);
+
+    let currentUser = null;
+    let myUsername = null;
+    let connections = [];
+    let rings = [];
+    const knownDismissed = new Set();
+    let ringsBootstrapped = false;
+
+    document.getElementById("login-btn").onclick = async () => {
+      await signInWithPopup(auth, new GoogleAuthProvider());
+    };
+    document.getElementById("logout-btn").onclick = async () => {
+      await signOut(auth);
+    };
+
+    onAuthStateChanged(auth, (user) => {
+      currentUser = user;
+      document.getElementById("auth-box").classList.toggle("hidden", !!user);
+      document.getElementById("app-box").classList.toggle("hidden", !user);
+      document.getElementById("status-badge").textContent = user ? "متصل سحابياً" : "غير متصل";
+      if (!user) return;
+
+      onSnapshot(query(collection(db, "profiles"), where("uid", "==", user.uid)), (snap) => {
+        const docData = snap.docs[0]?.data();
+        myUsername = docData?.username || null;
+        document.getElementById("my-handle").textContent = myUsername ? `@${myUsername}` : "أعدّ اسم المستخدم في التطبيق";
+      });
+
+      onSnapshot(query(collection(db, "connections"), where("participantUids", "array-contains", user.uid)), (snap) => {
+        connections = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(c => c.status === "approved");
+        renderContacts();
+      });
+
+      onSnapshot(query(collection(db, "rings"), where("participantUids", "array-contains", user.uid)), (snap) => {
+        rings = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        const dismissed = rings.filter(r => r.fromUid === user.uid && r.status === "dismissed");
+        if (!ringsBootstrapped) {
+          dismissed.forEach(r => knownDismissed.add(r.id));
+          ringsBootstrapped = true;
+        } else {
+          const fresh = dismissed.find(r => !knownDismissed.has(r.id));
+          dismissed.forEach(r => knownDismissed.add(r.id));
+          if (fresh) {
+            const b = document.getElementById("in-app-banner");
+            b.textContent = `أوقف @${fresh.toUsername} المنبّه للتو ✓`;
+            b.classList.remove("hidden");
+            setTimeout(() => b.classList.add("hidden"), 5000);
+          }
+        }
+        renderContacts();
+      });
+    });
+
+    function renderContacts() {
+      const el = document.getElementById("contacts-list");
+      if (!connections.length) {
+        el.innerHTML = `<div class="text-xs text-[#9CA3AF] text-center py-6">لا يوجد أشخاص مضافون بعد.</div>`;
+        return;
+      }
+      el.innerHTML = connections.map(c => {
+        const otherUid = c.fromUid === currentUser.uid ? c.toUid : c.fromUid;
+        const otherName = c.fromUid === currentUser.uid ? c.toUsername : c.fromUsername;
+        const last = rings
+          .filter(r => r.fromUid === currentUser.uid && r.toUid === otherUid)
+          .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0))[0];
+        const status = !last ? "جاهز للتنبيه" : last.status === "ringing" ? "جاري الرنين الآن..." : "تم الإيقاف ✓";
+        return `
+          <div class="p-4 rounded-3xl bg-white/5 border border-white/10 flex items-center justify-between">
+            <div>
+              <div class="text-sm font-semibold" dir="ltr">@${otherName}</div>
+              <div class="text-xs text-[#9CA3AF] mt-0.5">${status}</div>
+            </div>
+            <button data-conn="${c.id}" class="ring-btn px-4 py-2 rounded-full text-xs font-semibold text-white" style="background: var(--accent);">
+              تنبيه
+            </button>
+          </div>
+        `;
+      }).join("");
+
+      el.querySelectorAll(".ring-btn").forEach(btn => {
+        btn.onclick = async () => {
+          const conn = connections.find(x => x.id === btn.dataset.conn);
+          if (!conn || !myUsername) return;
+          const targetUid = conn.fromUid === currentUser.uid ? conn.toUid : conn.fromUid;
+          const targetName = conn.fromUid === currentUser.uid ? conn.toUsername : conn.fromUsername;
+          await addDoc(collection(db, "rings"), {
+            connectionId: conn.id,
+            fromUid: currentUser.uid,
+            fromUsername: myUsername,
+            toUid: targetUid,
+            toUsername: targetName,
+            participantUids: [currentUser.uid, targetUid],
+            status: "ringing",
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp()
+          });
+        };
+      });
+    }
+  </script>
+</body>
+</html>

@@ -1,11 +1,13 @@
-<div align="center">
+# ساعة (Saah) — تطبيق المنبّه والمؤقت
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+تطبيق منبّه ومؤقت لأندرويد بتصميم زجاجي نظيف (Liquid Glass) باللغة العربية.
 
-  <h1>Built with AI Studio</h2>
+## رابط التحميل المباشر (APK)
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+بعد أول تشغيل لـ **GitHub Actions**، سيكون رابط التحميل المباشر الدائم لأحدث نسخة APK هو:
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+```text
+https://github.com/<اسم-حسابك>/<اسم-المستودع>/releases/latest/download/saah-app.apk
+```
 
-</div>
+كما يمكنك تحميل النسخة مباشرة من قسم **Releases** في هذا المستودع.
