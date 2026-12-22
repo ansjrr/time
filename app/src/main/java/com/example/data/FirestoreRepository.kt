@@ -151,38 +151,38 @@ class FirestoreRepository private constructor(context: Context) {
             return
         }
 
+        fun doCreateAccount() {
+            val salt = generateSalt()
+            val hash = hashPassword(cleanPass, salt)
+            val now = System.currentTimeMillis()
+
+            val accountData = hashMapOf(
+                "username" to clean,
+                "pin" to cleanPass,
+                "saltBase64" to Base64.encodeToString(salt, Base64.NO_WRAP),
+                "hashBase64" to Base64.encodeToString(hash, Base64.NO_WRAP),
+                "createdAtMillis" to now,
+                "updatedAtMillis" to now
+            )
+
+            db.collection(COL_ACCOUNTS).document(clean).set(accountData)
+            val profile = UserProfile(clean, clean, clean, now, now)
+            setActiveUsername(clean)
+            _currentProfile.value = profile
+            onResult(Result.success(profile))
+        }
+
         db.collection(COL_ACCOUNTS).document(clean).get()
             .addOnSuccessListener { doc ->
                 if (doc.exists()) {
                     onResult(Result.failure(IllegalStateException("اسم المستخدم @$clean مستخدم بالفعل")))
                 } else {
-                    val salt = generateSalt()
-                    val hash = hashPassword(cleanPass, salt)
-                    val now = System.currentTimeMillis()
-
-                    val accountData = hashMapOf(
-                        "username" to clean,
-                        "pin" to cleanPass,
-                        "saltBase64" to Base64.encodeToString(salt, Base64.NO_WRAP),
-                        "hashBase64" to Base64.encodeToString(hash, Base64.NO_WRAP),
-                        "createdAtMillis" to now,
-                        "updatedAtMillis" to now
-                    )
-
-                    db.collection(COL_ACCOUNTS).document(clean).set(accountData)
-                        .addOnSuccessListener {
-                            val profile = UserProfile(clean, clean, clean, now, now)
-                            setActiveUsername(clean)
-                            _currentProfile.value = profile
-                            onResult(Result.success(profile))
-                        }
-                        .addOnFailureListener { err ->
-                            onResult(Result.failure(err))
-                        }
+                    doCreateAccount()
                 }
             }
-            .addOnFailureListener { err ->
-                onResult(Result.failure(err))
+            .addOnFailureListener {
+                // If offline or network check fails, proceed offline & queue for Firestore sync
+                doCreateAccount()
             }
     }
 
