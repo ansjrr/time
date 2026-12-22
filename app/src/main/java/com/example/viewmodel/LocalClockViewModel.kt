@@ -133,6 +133,9 @@ class LocalClockViewModel(
         _alarms.value = sorted
         localStore.saveCachedAlarms(sorted)
         AlarmScheduler.syncAllAlarms(appContext, sorted)
+        try {
+            com.example.data.FirestoreRepository.getInstance(appContext).syncAlarmsToCloud(sorted)
+        } catch (_: Exception) {}
     }
 
     // =========================================================================
@@ -243,22 +246,37 @@ class LocalClockViewModel(
     fun setThemeMode(mode: ThemeMode) {
         localStore.themeMode = mode
         _themeMode.value = mode
+        syncSettingsToCloud()
     }
 
     fun setDefaultTone(toneId: String) {
         localStore.defaultToneId = toneId
         _defaultToneId.value = toneId
+        syncSettingsToCloud()
     }
 
     fun setVolumePercent(percent: Int) {
         val clamped = percent.coerceIn(20, 100)
         localStore.volumePercent = clamped
         _volumePercent.value = clamped
+        syncSettingsToCloud()
     }
 
     fun setVibrationEnabled(enabled: Boolean) {
         localStore.vibrationEnabled = enabled
         _vibrationEnabled.value = enabled
+        syncSettingsToCloud()
+    }
+
+    private fun syncSettingsToCloud() {
+        try {
+            com.example.data.FirestoreRepository.getInstance(appContext).syncPrefsToCloud(
+                themeKey = _themeMode.value.key,
+                toneId = _defaultToneId.value,
+                volumePercent = _volumePercent.value,
+                vibrationEnabled = _vibrationEnabled.value
+            )
+        } catch (_: Exception) {}
     }
 
     fun toggleTonePreview(toneId: String) {

@@ -15,8 +15,9 @@ import javax.crypto.spec.PBEKeySpec
 
 class FirestoreRepository private constructor(context: Context) {
 
+    private val appContext = context.applicationContext
     private val db = FirebaseFirestore.getInstance()
-    private val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     private val _currentProfile = MutableStateFlow<UserProfile?>(null)
     val currentProfile: StateFlow<UserProfile?> = _currentProfile.asStateFlow()
@@ -29,6 +30,7 @@ class FirestoreRepository private constructor(context: Context) {
 
     private var connsListener: ListenerRegistration? = null
     private var ringsListener: ListenerRegistration? = null
+    private var accountListener: ListenerRegistration? = null
 
     init {
         val savedUsername = prefs.getString(KEY_ACTIVE_USERNAME, null)
@@ -54,6 +56,39 @@ class FirestoreRepository private constructor(context: Context) {
     private fun listenToUserData(username: String) {
         connsListener?.remove()
         ringsListener?.remove()
+        accountListener?.remove()
+
+        accountListener = db.collection(COL_ACCOUNTS).document(username)
+            .addSnapshotListener { snap, _ ->
+                if (snap == null || !snap.exists()) return@addSnapshotListener
+                val cloudAlarmsRaw = snap.get("alarms") as? List<*>
+                if (cloudAlarmsRaw != null) {
+                    val store = LocalAlarmStore(appContext)
+                    val parsed = cloudAlarmsRaw.mapNotNull { item ->
+                        val map = item as? Map<*, *> ?: return@mapNotNull null
+                        val id = map["id"] as? String ?: return@mapNotNull null
+                        val time = map["time"] as? String ?: "07:30"
+                        val label = map["label"] as? String ?: ""
+                        val days = (map["days"] as? List<*>)?.mapNotNull { (it as? Number)?.toLong() } ?: listOf(0L, 1L, 2L, 3L, 4L, 5L, 6L)
+                        val tone = map["tone"] as? String ?: "default"
+                        val enabled = map["enabled"] as? Boolean ?: true
+                        AlarmItem(id, time, label, days, tone, enabled)
+                    }
+                    if (parsed.isNotEmpty()) {
+                        store.saveCachedAlarms(parsed)
+                        com.example.alarm.AlarmScheduler.syncAllAlarms(appContext, parsed)
+                    }
+                }
+
+                val prefsMap = snap.get("prefs") as? Map<*, *>
+                if (prefsMap != null) {
+                    val store = LocalAlarmStore(appContext)
+                    (prefsMap["theme"] as? String)?.let { store.themeMode = ThemeMode.fromKey(it) }
+                    (prefsMap["tone"] as? String)?.let { store.defaultToneId = it }
+                    (prefsMap["volumePercent"] as? Number)?.let { store.volumePercent = it.toInt() }
+                    (prefsMap["vibrationEnabled"] as? Boolean)?.let { store.vibrationEnabled = it }
+                }
+            }
 
         connsListener = db.collection(COL_CONNECTIONS)
             .whereArrayContains("participantUsernames", username)
@@ -347,6 +382,34 @@ class FirestoreRepository private constructor(context: Context) {
             )
             .addOnSuccessListener { onResult(Result.success(Unit)) }
             .addOnFailureListener { onResult(Result.failure(it)) }
+    }
+
+    fun syncAlarmsToCloud(alarms: List<AlarmItem>) {
+        val username = _currentProfile.value?.username ?: return
+        val listArr = alarms.map { a ->
+            mapOf(
+                "id" to a.id,
+                "time" to a.time,
+                "label" to a.label,
+                "days" to a.days,
+                "tone" to a.tone,
+                "enabled" to a.enabled
+            )
+        }
+        db.collection(COL_ACCOUNTS).document(username)
+            .update("alarms", listArr, "updatedAtMillis", System.currentTimeMillis())
+    }
+
+    fun syncPrefsToCloud(themeKey: String, toneId: String, volumePercent: Int, vibrationEnabled: Boolean) {
+        val username = _currentProfile.value?.username ?: return
+        val prefsMap = mapOf(
+            "theme" to themeKey,
+            "tone" to toneId,
+            "volumePercent" to volumePercent,
+            "vibrationEnabled" to vibrationEnabled
+        )
+        db.collection(COL_ACCOUNTS).document(username)
+            .update("prefs", prefsMap, "updatedAtMillis", System.currentTimeMillis())
     }
 
     private fun setActiveUsername(username: String?) {

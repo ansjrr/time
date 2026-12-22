@@ -979,6 +979,17 @@
         const savedName = localStorage.getItem('saah_active_username');
         if (savedName) {
           state.myUsername = savedName;
+          const myDoc = state.profiles.find(p => p.username === savedName);
+          if (myDoc) {
+            if (Array.isArray(myDoc.alarms) && JSON.stringify(myDoc.alarms) !== JSON.stringify(state.alarms)) {
+              state.alarms = myDoc.alarms;
+              renderAlarms();
+            }
+            if (myDoc.prefs && JSON.stringify(myDoc.prefs) !== JSON.stringify(state.prefs)) {
+              state.prefs = { ...state.prefs, ...myDoc.prefs };
+              applyTheme(state.prefs.theme);
+            }
+          }
         }
         renderPeopleUI();
       }, (err) => console.error('Profiles listener error:', err));
@@ -1528,6 +1539,7 @@
       closeAlarmModal();
       renderAlarms();
       updateClock();
+      syncLocalStateToFirestore();
     };
 
     window.deleteEditingAlarm = function () {
@@ -1535,7 +1547,19 @@
       deleteAlarm(state.editingAlarmId);
       closeAlarmModal();
       showToast('تم حذف المنبّه');
+      syncLocalStateToFirestore();
     };
+
+    async function syncLocalStateToFirestore() {
+      if (!state.myUsername || !db) return;
+      try {
+        await updateDoc(doc(db, 'accounts', state.myUsername), {
+          alarms: state.alarms,
+          prefs: state.prefs,
+          updatedAtMillis: Date.now()
+        });
+      } catch (e) { console.error('Sync error:', e); }
+    }
 
     // ---------------- 8. TIMER LOGIC ----------------
     let timerTotal = 300;
