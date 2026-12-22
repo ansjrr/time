@@ -23,7 +23,11 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-          cache: gradle
+
+      - name: Set up Gradle 9.3.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.3.1"
 
       - name: Accept Android SDK licenses
         run: |
@@ -47,8 +51,12 @@ jobs:
 
       - name: Build APK
         run: |
-          chmod +x ./gradlew
-          ./gradlew :app:assembleDebug --no-daemon
+          if [ -f ./gradlew ]; then
+            chmod +x ./gradlew
+            ./gradlew :app:assembleDebug --no-daemon
+          else
+            gradle :app:assembleDebug --no-daemon
+          fi
           cp app/build/outputs/apk/debug/app-debug.apk saah-app.apk
 
       - name: Upload APK artifact
