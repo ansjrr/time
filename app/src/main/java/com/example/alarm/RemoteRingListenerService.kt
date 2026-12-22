@@ -51,10 +51,10 @@ class RemoteRingListenerService : Service() {
 
             repo.allRings.collectLatest { rings ->
                 val profile = repo.currentProfile.value ?: return@collectLatest
-                val uid = profile.uid
+                val username = profile.username
 
                 val incoming = rings
-                    .filter { it.toUid == uid && it.status == "ringing" && it.id.isNotBlank() }
+                    .filter { it.toUsername == username && it.status == "ringing" && it.id.isNotBlank() }
                     .maxByOrNull { it.createdAtMillis }
 
                 if (incoming != null && !localStore.isRingHandled(incoming.id)) {
@@ -62,7 +62,7 @@ class RemoteRingListenerService : Service() {
                     AlarmPlaybackService.startAlarm(
                         context = applicationContext,
                         label = "منبّه",
-                        toneId = "default", // or incoming user's chosen tone if implemented
+                        toneId = "default",
                         source = TriggerSource.REMOTE,
                         ringDocId = incoming.id
                     )

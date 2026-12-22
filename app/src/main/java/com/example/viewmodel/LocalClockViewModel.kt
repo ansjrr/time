@@ -7,7 +7,7 @@ import com.example.alarm.AlarmPlaybackService
 import com.example.alarm.AlarmScheduler
 import com.example.alarm.LoudAlarmEngine
 import com.example.data.AlarmItem
-import com.example.data.LocalAccountRepository
+import com.example.data.FirestoreRepository
 import com.example.data.LocalAlarmStore
 import com.example.data.ThemeMode
 import com.example.data.TriggerSource
@@ -79,11 +79,11 @@ class LocalClockViewModel(
         days: List<Int>,
         tone: String
     ) {
-        val cleanTime = LocalAccountRepository.normalizeTime(time)
+        val cleanTime = normalizeTime(time)
         val cleanLabel = label.trim().take(80)
         val cleanDays = days.filter { it in 0..6 }.distinct().sorted().map { it.toLong() }
             .ifEmpty { listOf(0L, 1L, 2L, 3L, 4L, 5L, 6L) }
-        val cleanTone = LocalAccountRepository.sanitizeTone(tone)
+        val cleanTone = sanitizeTone(tone)
 
         val current = _alarms.value.toMutableList()
         if (editingAlarmId.isNullOrBlank()) {
@@ -307,5 +307,19 @@ class LocalClockViewModel(
         super.onCleared()
         timerJob?.cancel()
         stopTonePreview()
+    }
+    
+    companion object {
+        private val ALLOWED_TONES = setOf("default", "radar", "piezo", "twinbell", "deeppulse", "chime")
+        
+        fun normalizeTime(raw: String): String {
+            val parts = raw.split(":")
+            val h = parts.getOrNull(0)?.toIntOrNull()?.coerceIn(0, 23) ?: 7
+            val m = parts.getOrNull(1)?.toIntOrNull()?.coerceIn(0, 59) ?: 30
+            return "%02d:%02d".format(h, m)
+        }
+
+        fun sanitizeTone(tone: String): String =
+            if (tone in ALLOWED_TONES) tone else "default"
     }
 }

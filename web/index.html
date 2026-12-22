@@ -1183,6 +1183,7 @@
         const docRef = await addDoc(collection(db, 'rings'), {
           fromUsername: state.myUsername,
           toUsername: state.activeTargetUsername,
+          participantUsernames: [state.myUsername, state.activeTargetUsername],
           status: 'ringing',
           createdAtMillis: Date.now()
         });

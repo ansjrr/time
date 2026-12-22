@@ -2,11 +2,8 @@ package com.example.data
 
 import android.content.Context
 import android.util.Base64
-import android.util.Log
-import com.google.firebase.FirebaseApp
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
-import com.google.firebase.firestore.Query
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,7 +18,6 @@ class FirestoreRepository private constructor(context: Context) {
     private val db = FirebaseFirestore.getInstance()
     private val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    private val _activeUid = MutableStateFlow<String?>(null)
     private val _currentProfile = MutableStateFlow<UserProfile?>(null)
     val currentProfile: StateFlow<UserProfile?> = _currentProfile.asStateFlow()
 
@@ -35,52 +31,44 @@ class FirestoreRepository private constructor(context: Context) {
     private var ringsListener: ListenerRegistration? = null
 
     init {
-        val savedUid = prefs.getString(KEY_ACTIVE_UID, null)
-        if (savedUid != null) {
-            db.collection(COL_ACCOUNTS).document(savedUid).get()
+        val savedUsername = prefs.getString(KEY_ACTIVE_USERNAME, null)
+        if (!savedUsername.isNullOrBlank()) {
+            val localProfile = UserProfile(savedUsername, savedUsername, savedUsername, 0L, 0L)
+            _currentProfile.value = localProfile
+            listenToUserData(savedUsername)
+
+            // Sync fresh profile data from Firestore
+            db.collection(COL_ACCOUNTS).document(savedUsername).get()
                 .addOnSuccessListener { doc ->
                     if (doc.exists()) {
-                        val username = doc.getString("username") ?: ""
+                        val username = doc.getString("username") ?: savedUsername
                         val createdAt = doc.getLong("createdAtMillis") ?: 0L
                         val updatedAt = doc.getLong("updatedAtMillis") ?: 0L
-                        val profile = UserProfile(username, username, savedUid, createdAt, updatedAt)
-                        _activeUid.value = savedUid
+                        val profile = UserProfile(username, username, username, createdAt, updatedAt)
                         _currentProfile.value = profile
-                        listenToUserData(savedUid)
-                    } else {
-                        signOut()
-                    }
-                }
-                .addOnFailureListener {
-                    // Assume offline, keep local uid
-                    _activeUid.value = savedUid
-                    // We can't fully rebuild UserProfile without username unless we save it locally too.
-                    // For simplicity, we just save username in prefs.
-                    val savedUsername = prefs.getString(KEY_ACTIVE_USERNAME, "") ?: ""
-                    if (savedUsername.isNotEmpty()) {
-                        _currentProfile.value = UserProfile(savedUsername, savedUsername, savedUid, 0L, 0L)
-                        listenToUserData(savedUid)
                     }
                 }
         }
     }
 
-    private fun listenToUserData(uid: String) {
+    private fun listenToUserData(username: String) {
         connsListener?.remove()
         ringsListener?.remove()
 
         connsListener = db.collection(COL_CONNECTIONS)
-            .whereArrayContains("participantUids", uid)
+            .whereArrayContains("participantUsernames", username)
             .addSnapshotListener { snap, _ ->
                 if (snap == null) return@addSnapshotListener
                 val list = snap.documents.mapNotNull { doc ->
-                    val participants = doc.get("participantUids") as? List<String> ?: emptyList()
+                    val participants = (doc.get("participantUsernames") as? List<*>)?.mapNotNull { it as? String } ?: emptyList()
+                    val from = doc.getString("fromUsername") ?: ""
+                    val to = doc.getString("toUsername") ?: ""
                     ConnectionItem(
                         id = doc.id,
-                        fromUid = doc.getString("fromUid") ?: "",
-                        fromUsername = doc.getString("fromUsername") ?: "",
-                        toUid = doc.getString("toUid") ?: "",
-                        toUsername = doc.getString("toUsername") ?: "",
+                        fromUid = from,
+                        fromUsername = from,
+                        toUid = to,
+                        toUsername = to,
                         participantUids = participants,
                         status = doc.getString("status") ?: "pending",
                         createdAtMillis = doc.getLong("createdAtMillis") ?: 0L,
@@ -91,18 +79,20 @@ class FirestoreRepository private constructor(context: Context) {
             }
 
         ringsListener = db.collection(COL_RINGS)
-            .whereArrayContains("participantUids", uid)
+            .whereArrayContains("participantUsernames", username)
             .addSnapshotListener { snap, _ ->
                 if (snap == null) return@addSnapshotListener
                 val list = snap.documents.mapNotNull { doc ->
-                    val participants = doc.get("participantUids") as? List<String> ?: emptyList()
+                    val participants = (doc.get("participantUsernames") as? List<*>)?.mapNotNull { it as? String } ?: emptyList()
+                    val from = doc.getString("fromUsername") ?: ""
+                    val to = doc.getString("toUsername") ?: ""
                     RemoteRingItem(
                         id = doc.id,
                         connectionId = doc.getString("connectionId") ?: "",
-                        fromUid = doc.getString("fromUid") ?: "",
-                        fromUsername = doc.getString("fromUsername") ?: "",
-                        toUid = doc.getString("toUid") ?: "",
-                        toUsername = doc.getString("toUsername") ?: "",
+                        fromUid = from,
+                        fromUsername = from,
+                        toUid = to,
+                        toUsername = to,
                         participantUids = participants,
                         status = doc.getString("status") ?: "ringing",
                         createdAtMillis = doc.getLong("createdAtMillis") ?: 0L,
@@ -126,30 +116,29 @@ class FirestoreRepository private constructor(context: Context) {
             return
         }
 
-        db.collection(COL_ACCOUNTS).whereEqualTo("username", clean).get()
-            .addOnSuccessListener { snap ->
-                if (!snap.isEmpty) {
+        db.collection(COL_ACCOUNTS).document(clean).get()
+            .addOnSuccessListener { doc ->
+                if (doc.exists()) {
                     onResult(Result.failure(IllegalStateException("اسم المستخدم @$clean مستخدم بالفعل")))
                 } else {
-                    val uid = "u_${UUID.randomUUID().toString().replace("-", "").take(12)}"
                     val salt = generateSalt()
                     val hash = hashPassword(cleanPass, salt)
                     val now = System.currentTimeMillis()
 
                     val accountData = hashMapOf(
-                        "uid" to uid,
                         "username" to clean,
+                        "pin" to cleanPass,
                         "saltBase64" to Base64.encodeToString(salt, Base64.NO_WRAP),
                         "hashBase64" to Base64.encodeToString(hash, Base64.NO_WRAP),
                         "createdAtMillis" to now,
                         "updatedAtMillis" to now
                     )
 
-                    db.collection(COL_ACCOUNTS).document(uid).set(accountData)
+                    db.collection(COL_ACCOUNTS).document(clean).set(accountData)
                         .addOnSuccessListener {
-                            val profile = UserProfile(clean, clean, uid, now, now)
+                            val profile = UserProfile(clean, clean, clean, now, now)
+                            setActiveUsername(clean)
                             _currentProfile.value = profile
-                            setActiveUid(uid, clean)
                             onResult(Result.success(profile))
                         }
                         .addOnFailureListener { err ->
@@ -170,33 +159,41 @@ class FirestoreRepository private constructor(context: Context) {
             return
         }
 
-        db.collection(COL_ACCOUNTS).whereEqualTo("username", clean).get()
-            .addOnSuccessListener { snap ->
-                if (snap.isEmpty) {
+        db.collection(COL_ACCOUNTS).document(clean).get()
+            .addOnSuccessListener { doc ->
+                if (!doc.exists()) {
                     onResult(Result.failure(IllegalStateException("لا يوجد حساب باسم @$clean")))
                     return@addOnSuccessListener
                 }
-                val doc = snap.documents.first()
+
+                val storedPin = doc.getString("pin") ?: ""
                 val saltStr = doc.getString("saltBase64") ?: ""
                 val hashStr = doc.getString("hashBase64") ?: ""
-                val uid = doc.getString("uid") ?: doc.id
 
-                val salt = Base64.decode(saltStr, Base64.NO_WRAP)
-                val expectedHash = Base64.decode(hashStr, Base64.NO_WRAP)
-                val candidateHash = hashPassword(cleanPass, salt)
+                var isValid = false
+                if (storedPin.isNotEmpty() && storedPin == cleanPass) {
+                    isValid = true
+                } else if (saltStr.isNotEmpty() && hashStr.isNotEmpty()) {
+                    val salt = Base64.decode(saltStr, Base64.NO_WRAP)
+                    val expectedHash = Base64.decode(hashStr, Base64.NO_WRAP)
+                    val candidateHash = hashPassword(cleanPass, salt)
+                    if (MessageDigest.isEqual(expectedHash, candidateHash)) {
+                        isValid = true
+                    }
+                }
 
-                if (!MessageDigest.isEqual(expectedHash, candidateHash)) {
+                if (!isValid) {
                     onResult(Result.failure(IllegalStateException("كلمة المرور غير صحيحة")))
                 } else {
                     val profile = UserProfile(
                         id = clean,
                         username = clean,
-                        uid = uid,
+                        uid = clean,
                         createdAtMillis = doc.getLong("createdAtMillis") ?: 0L,
                         updatedAtMillis = doc.getLong("updatedAtMillis") ?: 0L
                     )
+                    setActiveUsername(clean)
                     _currentProfile.value = profile
-                    setActiveUid(uid, clean)
                     onResult(Result.success(profile))
                 }
             }
@@ -207,7 +204,7 @@ class FirestoreRepository private constructor(context: Context) {
 
     fun signOut() {
         _currentProfile.value = null
-        setActiveUid(null, null)
+        setActiveUsername(null)
         connsListener?.remove()
         ringsListener?.remove()
         _allConnections.value = emptyList()
@@ -220,16 +217,15 @@ class FirestoreRepository private constructor(context: Context) {
             onResult(null)
             return
         }
-        db.collection(COL_ACCOUNTS).whereEqualTo("username", clean).get()
-            .addOnSuccessListener { snap ->
-                if (snap.isEmpty) onResult(null)
+        db.collection(COL_ACCOUNTS).document(clean).get()
+            .addOnSuccessListener { doc ->
+                if (!doc.exists()) onResult(null)
                 else {
-                    val doc = snap.documents.first()
                     onResult(
                         UserProfile(
                             id = clean,
                             username = clean,
-                            uid = doc.getString("uid") ?: doc.id,
+                            uid = clean,
                             createdAtMillis = doc.getLong("createdAtMillis") ?: 0L,
                             updatedAtMillis = doc.getLong("updatedAtMillis") ?: 0L
                         )
@@ -245,12 +241,12 @@ class FirestoreRepository private constructor(context: Context) {
             onResult(Result.failure(IllegalStateException("سجّل دخولك أولاً")))
             return
         }
-        if (targetProfile.uid == me.uid) {
+        if (targetProfile.username == me.username) {
             onResult(Result.failure(IllegalArgumentException("لا يمكنك إضافة نفسك")))
             return
         }
-        val sortedUids = listOf(me.uid, targetProfile.uid).sorted()
-        val connId = "${sortedUids[0]}__${sortedUids[1]}"
+        val sortedUsernames = listOf(me.username, targetProfile.username).sorted()
+        val connId = "${sortedUsernames[0]}__${sortedUsernames[1]}"
 
         val docRef = db.collection(COL_CONNECTIONS).document(connId)
         db.runTransaction { tx ->
@@ -262,20 +258,16 @@ class FirestoreRepository private constructor(context: Context) {
                 if (status == "pending") throw IllegalStateException("يوجد طلب إضافة قيد الانتظار بالفعل")
 
                 tx.update(docRef, mapOf(
-                    "fromUid" to me.uid,
                     "fromUsername" to me.username,
-                    "toUid" to targetProfile.uid,
                     "toUsername" to targetProfile.username,
                     "status" to "pending",
                     "updatedAtMillis" to now
                 ))
             } else {
                 val data = hashMapOf(
-                    "fromUid" to me.uid,
                     "fromUsername" to me.username,
-                    "toUid" to targetProfile.uid,
                     "toUsername" to targetProfile.username,
-                    "participantUids" to sortedUids,
+                    "participantUsernames" to sortedUsernames,
                     "status" to "pending",
                     "createdAtMillis" to now,
                     "updatedAtMillis" to now
@@ -311,18 +303,15 @@ class FirestoreRepository private constructor(context: Context) {
             onResult(Result.failure(IllegalStateException("سجّل دخولك أولاً")))
             return
         }
-        val targetUid = connection.otherUid(me.uid)
-        val targetUsername = connection.otherUsername(me.uid)
+        val targetUsername = connection.otherUsername(me.username)
         val now = System.currentTimeMillis()
         val ringId = "r_${UUID.randomUUID().toString().replace("-", "").take(12)}"
 
         val ringData = hashMapOf(
             "connectionId" to connection.id,
-            "fromUid" to me.uid,
             "fromUsername" to me.username,
-            "toUid" to targetUid,
             "toUsername" to targetUsername,
-            "participantUids" to listOf(me.uid, targetUid),
+            "participantUsernames" to listOf(me.username, targetUsername),
             "status" to "ringing",
             "createdAtMillis" to now,
             "updatedAtMillis" to now
@@ -333,11 +322,11 @@ class FirestoreRepository private constructor(context: Context) {
                 val ring = RemoteRingItem(
                     id = ringId,
                     connectionId = connection.id,
-                    fromUid = me.uid,
+                    fromUid = me.username,
                     fromUsername = me.username,
-                    toUid = targetUid,
+                    toUid = targetUsername,
                     toUsername = targetUsername,
-                    participantUids = listOf(me.uid, targetUid),
+                    participantUids = listOf(me.username, targetUsername),
                     status = "ringing",
                     createdAtMillis = now,
                     updatedAtMillis = now,
@@ -360,18 +349,19 @@ class FirestoreRepository private constructor(context: Context) {
             .addOnFailureListener { onResult(Result.failure(it)) }
     }
 
-    private fun setActiveUid(uid: String?, username: String?) {
-        _activeUid.value = uid
+    private fun setActiveUsername(username: String?) {
         prefs.edit().apply {
-            if (uid == null) remove(KEY_ACTIVE_UID) else putString(KEY_ACTIVE_UID, uid)
-            if (username == null) remove(KEY_ACTIVE_USERNAME) else putString(KEY_ACTIVE_USERNAME, username)
+            if (username == null) {
+                remove(KEY_ACTIVE_USERNAME)
+            } else {
+                putString(KEY_ACTIVE_USERNAME, username)
+            }
         }.apply()
-        if (uid != null) listenToUserData(uid)
+        if (username != null) listenToUserData(username)
     }
 
     companion object {
         private const val PREFS_NAME = "saah_local_accounts_v1"
-        private const val KEY_ACTIVE_UID = "active_uid"
         private const val KEY_ACTIVE_USERNAME = "active_username"
 
         private const val COL_ACCOUNTS = "accounts"
