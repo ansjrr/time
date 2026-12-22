@@ -15,7 +15,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.example.R
 import com.example.data.ActiveAlarmTrigger
-import com.example.data.LocalAccountRepository
+import com.example.data.FirestoreRepository
 import com.example.data.LocalAlarmStore
 import com.example.data.TriggerSource
 import kotlinx.coroutines.CoroutineScope
@@ -114,7 +114,7 @@ class AlarmPlaybackService : Service() {
         if (current?.source == TriggerSource.REMOTE && !ringId.isNullOrBlank()) {
             serviceScope.launch {
                 try {
-                    LocalAccountRepository.getInstance(applicationContext).dismissRemoteRing(ringId)
+                    FirestoreRepository.getInstance(applicationContext).dismissRemoteRing(ringId)
                 } catch (_: Exception) {
                 }
             }
@@ -137,7 +137,7 @@ class AlarmPlaybackService : Service() {
         if (current?.source == TriggerSource.REMOTE && !ringId.isNullOrBlank()) {
             serviceScope.launch {
                 try {
-                    LocalAccountRepository.getInstance(applicationContext).dismissRemoteRing(ringId)
+                    FirestoreRepository.getInstance(applicationContext).dismissRemoteRing(ringId)
                 } catch (_: Exception) {
                 }
             }

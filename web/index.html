@@ -2,857 +2,1722 @@
 <html lang="ar" dir="rtl" class="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#090A0D" />
-  <title>ساعة — المنبّه والمؤقت</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ساعة</title>
+
+  <!-- Fonts: IBM Plex Sans Arabic for UI + Outfit for sharp horological numerals -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Outfit:wght@200;300;400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"IBM Plex Sans Arabic"', 'sans-serif'],
+            num: ['"Outfit"', '"IBM Plex Sans Arabic"', 'sans-serif'],
+          },
+          colors: {
+            accent: {
+              dark: '#E57336',
+              light: '#D45F24',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
   <style>
     :root {
-      --bg: #090A0D;
-      --bg-orb-1: rgba(229, 115, 54, 0.14);
-      --bg-orb-2: rgba(120, 145, 220, 0.08);
-      --glass: rgba(24, 26, 32, 0.66);
-      --glass-strong: rgba(30, 33, 42, 0.84);
-      --glass-subtle: rgba(255, 255, 255, 0.04);
-      --border: rgba(255, 255, 255, 0.09);
-      --specular: rgba(255, 255, 255, 0.16);
-      --text: #F3F4F6;
-      --text-secondary: #C5CAD4;
-      --muted: #8B93A1;
+      --bg-canvas: #EFF1F5;
+      --text-primary: #14161B;
+      --text-secondary: #5B616E;
+      --text-muted: #8C93A2;
+      --accent: #D45F24;
+      --accent-soft: rgba(212, 95, 36, 0.14);
+      --accent-glow: rgba(212, 95, 36, 0.32);
+
+      --glass-bg: rgba(255, 255, 255, 0.68);
+      --glass-bg-strong: rgba(255, 255, 255, 0.82);
+      --glass-bg-subtle: rgba(255, 255, 255, 0.44);
+      --glass-border: rgba(0, 0, 0, 0.06);
+      --glass-specular: rgba(255, 255, 255, 0.9);
+      --glass-shadow: 0 12px 32px -8px rgba(15, 23, 42, 0.08), 0 2px 6px -1px rgba(15, 23, 42, 0.04);
+      --dock-bg: rgba(255, 255, 255, 0.72);
+      --dock-pill: rgba(20, 22, 27, 0.07);
+      --orb-1: rgba(212, 95, 36, 0.12);
+      --orb-2: rgba(148, 163, 184, 0.22);
+    }
+
+    html.dark {
+      --bg-canvas: #090A0D;
+      --text-primary: #F3F4F6;
+      --text-secondary: #9CA3AF;
+      --text-muted: #646B78;
       --accent: #E57336;
-      --accent-deep: #C45820;
       --accent-soft: rgba(229, 115, 54, 0.16);
-      --success: #34D399;
-      --danger: #F87171;
+      --accent-glow: rgba(229, 115, 54, 0.36);
+
+      --glass-bg: rgba(24, 26, 32, 0.56);
+      --glass-bg-strong: rgba(28, 31, 38, 0.78);
+      --glass-bg-subtle: rgba(24, 26, 32, 0.34);
+      --glass-border: rgba(255, 255, 255, 0.07);
+      --glass-specular: rgba(255, 255, 255, 0.12);
+      --glass-shadow: 0 18px 42px -12px rgba(0, 0, 0, 0.55), 0 1px 0 0 rgba(255, 255, 255, 0.04) inset;
+      --dock-bg: rgba(20, 22, 28, 0.68);
+      --dock-pill: rgba(255, 255, 255, 0.1);
+      --orb-1: rgba(229, 115, 54, 0.11);
+      --orb-2: rgba(180, 165, 145, 0.07);
     }
-    html.light {
-      --bg: #F3F4F8;
-      --bg-orb-1: rgba(229, 115, 54, 0.12);
-      --bg-orb-2: rgba(99, 122, 214, 0.10);
-      --glass: rgba(255, 255, 255, 0.76);
-      --glass-strong: rgba(255, 255, 255, 0.92);
-      --glass-subtle: rgba(15, 23, 42, 0.04);
-      --border: rgba(15, 23, 42, 0.09);
-      --specular: rgba(255, 255, 255, 0.95);
-      --text: #111318;
-      --text-secondary: #374151;
-      --muted: #6B7280;
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
     }
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
     body {
       margin: 0;
-      min-height: 100dvh;
-      background:
-        radial-gradient(600px 420px at 85% 8%, var(--bg-orb-1), transparent 70%),
-        radial-gradient(520px 460px at 10% 85%, var(--bg-orb-2), transparent 70%),
-        var(--bg);
-      color: var(--text);
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
       font-family: 'IBM Plex Sans Arabic', sans-serif;
-      display: flex;
-      justify-content: center;
-      padding: 20px 16px 128px;
+      transition: background-color 0.35s ease, color 0.35s ease;
+      overflow-x: hidden;
+      min-height: 100dvh;
     }
-    .shell { width: 100%; max-width: 480px; display: flex; flex-direction: column; gap: 16px; }
-    .num { font-family: 'Outfit', sans-serif; font-variant-numeric: tabular-nums; direction: ltr; display: inline-block; }
-    .glass {
-      background: var(--glass);
-      backdrop-filter: blur(28px);
-      -webkit-backdrop-filter: blur(28px);
-      border: 1px solid var(--border);
-      box-shadow: inset 0 1px 0 var(--specular);
-      border-radius: 28px;
+
+    .tabular-nums {
+      font-family: 'Outfit', 'IBM Plex Sans Arabic', sans-serif;
+      font-variant-numeric: tabular-nums;
     }
+
+    /* Liquid Glass Surfaces */
+    .glass-card {
+      background: var(--glass-bg);
+      backdrop-filter: blur(28px) saturate(160%);
+      -webkit-backdrop-filter: blur(28px) saturate(160%);
+      border: 1px solid var(--glass-border);
+      border-top-color: var(--glass-specular);
+      box-shadow: var(--glass-shadow);
+    }
+
+    .glass-strong {
+      background: var(--glass-bg-strong);
+      backdrop-filter: blur(36px) saturate(175%);
+      -webkit-backdrop-filter: blur(36px) saturate(175%);
+      border: 1px solid var(--glass-border);
+      border-top-color: var(--glass-specular);
+      box-shadow: var(--glass-shadow);
+    }
+
     .glass-subtle {
-      background: var(--glass-subtle);
-      border: 1px solid var(--border);
-      border-radius: 20px;
+      background: var(--glass-bg-subtle);
+      backdrop-filter: blur(18px) saturate(140%);
+      -webkit-backdrop-filter: blur(18px) saturate(140%);
+      border: 1px solid var(--glass-border);
     }
-    .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-    .btn {
-      min-height: 48px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: var(--glass-subtle);
-      color: var(--text);
-      font-family: inherit;
-      font-size: 14px;
-      font-weight: 500;
-      padding: 0 20px;
+
+    /* Floating Glass Bottom Dock */
+    .floating-dock {
+      background: var(--dock-bg);
+      backdrop-filter: blur(32px) saturate(180%);
+      -webkit-backdrop-filter: blur(32px) saturate(180%);
+      border: 1px solid var(--glass-border);
+      border-top-color: var(--glass-specular);
+      box-shadow: 0 20px 44px -10px rgba(0, 0, 0, 0.38), 0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+    }
+
+    /* Ambient Warm-Stone Orbs */
+    .ambient-orb-1 {
+      background: radial-gradient(circle, var(--orb-1) 0%, transparent 68%);
+    }
+    .ambient-orb-2 {
+      background: radial-gradient(circle, var(--orb-2) 0%, transparent 70%);
+    }
+
+    /* Custom Scrollbar */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Tactile Spring Physics */
+    .tactile {
+      transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.22s ease, opacity 0.2s ease, box-shadow 0.25s ease;
+    }
+    .tactile:active {
+      transform: scale(0.94);
+    }
+
+    /* View Enter Transition */
+    @keyframes viewFadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .view-enter {
+      animation: viewFadeIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Remote Ring Concentric Shockwaves */
+    @keyframes shockwave {
+      0% { transform: scale(1); opacity: 0.6; }
+      100% { transform: scale(2.25); opacity: 0; }
+    }
+    .shockwave-ring {
+      position: absolute;
+      inset: 0;
+      border-radius: 9999px;
+      border: 1.5px solid var(--accent);
+      pointer-events: none;
+      animation: shockwave 2.1s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+    }
+    .shockwave-ring-2 { animation-delay: 0.7s; }
+    .shockwave-ring-3 { animation-delay: 1.4s; }
+
+    @keyframes bellPulse {
+      0%, 100% { transform: rotate(0deg) scale(1); }
+      15% { transform: rotate(12deg) scale(1.04); }
+      30% { transform: rotate(-10deg) scale(1.04); }
+      45% { transform: rotate(8deg) scale(1.02); }
+      60% { transform: rotate(-6deg) scale(1.02); }
+      75% { transform: rotate(3deg) scale(1); }
+    }
+    .animate-bell {
+      animation: bellPulse 1.15s ease-in-out infinite;
+    }
+
+    /* iOS-style Switch */
+    .switch-track {
+      transition: background-color 0.25s ease;
+    }
+    .switch-thumb {
+      transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    /* Range Slider Styling */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
       cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      text-decoration: none;
-      transition: transform 0.14s ease, opacity 0.14s ease;
     }
-    .btn:active { transform: scale(0.97); }
-    .btn-accent {
-      background: linear-gradient(135deg, var(--accent), var(--accent-deep));
-      border-color: rgba(255, 255, 255, 0.22);
-      color: #fff;
-      font-weight: 600;
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 999px;
+      background: var(--glass-border);
     }
-    .icon-btn {
-      width: 48px; height: 48px; border-radius: 999px; border: 1px solid var(--border);
-      background: var(--glass); color: var(--text); cursor: pointer;
-      display: inline-flex; align-items: center; justify-content: center; font-size: 20px;
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 999px;
+      background: var(--accent);
+      margin-top: -7px;
+      box-shadow: 0 2px 10px var(--accent-glow);
+      border: 2px solid rgba(255,255,255,0.85);
     }
-    .input {
-      width: 100%; min-height: 48px; border-radius: 18px;
-      border: 1px solid var(--border); background: var(--glass-subtle);
-      color: var(--text); font-family: inherit; font-size: 14px;
-      padding: 0 16px; outline: none;
+
+    /* Active Dock Pill */
+    #dock-active-pill {
+      transition: transform 0.34s cubic-bezier(0.34, 1.35, 0.64, 1);
+      background: var(--dock-pill);
+      border: 1px solid var(--glass-border);
+      border-top-color: var(--glass-specular);
     }
-    .input:focus { border-color: var(--accent); }
-    .dock {
-      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
-      width: min(360px, calc(100% - 32px));
-      padding: 6px; border-radius: 999px;
-      background: var(--glass-strong);
-      backdrop-filter: blur(32px); -webkit-backdrop-filter: blur(32px);
-      border: 1px solid var(--border);
-      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35), inset 0 1px 0 var(--specular);
-      display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; z-index: 40;
-    }
-    .dock-btn {
-      min-height: 48px; border: 0; border-radius: 999px; background: transparent;
-      color: var(--muted); font-family: inherit; font-size: 13px; font-weight: 500;
-      cursor: pointer; transition: background 0.18s ease, color 0.18s ease;
-    }
-    .dock-btn.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
-    .switch {
-      width: 52px; height: 30px; border-radius: 999px; border: 1px solid var(--border);
-      background: var(--glass-subtle); position: relative; cursor: pointer; padding: 0;
-      transition: background 0.2s ease;
-    }
-    .switch::after {
-      content: ""; position: absolute; top: 3px; right: 3px; width: 22px; height: 22px;
-      border-radius: 999px; background: #fff; transition: transform 0.2s ease;
-    }
-    .switch.on { background: var(--accent); border-color: var(--accent); }
-    .switch.on::after { transform: translateX(-22px); }
-    .hidden { display: none !important; }
-    .toast {
-      position: fixed; top: 18px; left: 50%; transform: translateX(-50%);
-      padding: 12px 20px; border-radius: 999px; background: var(--glass-strong);
-      border: 1px solid var(--border); color: var(--text); font-size: 13px; z-index: 90;
-      box-shadow: 0 12px 30px rgba(0,0,0,0.35);
-    }
-    .ring-overlay {
-      position: fixed; inset: 0; z-index: 100; background: #090A0D; color: #F3F4F6;
-      display: flex; flex-direction: column; align-items: center; justify-content: space-between;
-      padding: 64px 24px 48px; text-align: center;
-    }
-    .big-ring-btn {
-      width: 196px; height: 196px; border-radius: 999px; border: 1.5px solid rgba(255,255,255,0.35);
-      background: linear-gradient(135deg, var(--accent), var(--accent-deep));
-      color: #fff; font-family: inherit; font-size: 16px; font-weight: 600; cursor: pointer;
-      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
-      box-shadow: 0 22px 60px rgba(229, 115, 54, 0.36);
-      transition: transform 0.14s ease;
-    }
-    .big-ring-btn:active { transform: scale(0.94); }
-    .muted { color: var(--muted); font-size: 13px; }
-    .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px; border-radius: 18px; background: var(--glass-subtle); }
-    .seg button { min-height: 48px; border: 0; border-radius: 14px; background: transparent; color: var(--muted); font-family: inherit; font-weight: 500; cursor: pointer; }
-    .seg button.active { background: var(--glass-strong); color: var(--text); font-weight: 600; }
-    .theme-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 4px; border-radius: 18px; background: var(--glass-subtle); }
-    .theme-seg button { min-height: 48px; border: 0; border-radius: 14px; background: transparent; color: var(--muted); font-family: inherit; font-weight: 500; cursor: pointer; }
-    .theme-seg button.active { background: var(--glass-strong); color: var(--text); font-weight: 600; }
   </style>
 </head>
-<body>
-  <div id="toast" class="toast hidden"></div>
+<body class="flex justify-center selection:bg-[#E57336]/30">
 
-  <!-- Full-Screen Disguised Alarm Overlay (Zero sender info) -->
-  <div id="ring-overlay" class="ring-overlay hidden">
-    <div class="muted" id="ring-label">منبّه</div>
-    <div>
-      <div id="ring-clock" class="num" style="font-size: 76px; font-weight: 200; letter-spacing: 2px;">07:30</div>
-      <div class="muted" style="margin-top: 8px;">ساعة</div>
-    </div>
-    <div style="width: 100%; max-width: 340px; display: flex; flex-direction: column; gap: 12px;">
-      <button id="ring-stop-btn" class="btn btn-accent" style="width: 100%; min-height: 56px; font-size: 16px;">إيقاف المنبّه</button>
-      <button id="ring-snooze-btn" class="btn" style="width: 100%; min-height: 52px;">غفوة 5 دقائق</button>
+  <!-- Ambient Background Orbs -->
+  <div class="fixed inset-0 pointer-events-none overflow-hidden z-0">
+    <div class="ambient-orb-1 absolute -top-24 -right-24 w-[420px] h-[420px] rounded-full blur-3xl"></div>
+    <div class="ambient-orb-2 absolute bottom-10 -left-24 w-[380px] h-[380px] rounded-full blur-3xl"></div>
+  </div>
+
+  <!-- Main App Shell (Mobile Full-bleed / Desktop Centered Shell) -->
+  <div id="app-shell" class="relative z-10 w-full max-w-[460px] min-h-[100dvh] flex flex-col">
+
+    <!-- Scrollable Content Area -->
+    <main class="flex-1 px-5 pt-7 pb-32 overflow-y-auto no-scrollbar">
+
+      <!-- ========================================================= -->
+      <!-- TAB 1: المنبّه (ALARM) — 100% Pure & Clean                -->
+      <!-- ========================================================= -->
+      <section id="view-alarm" class="view-enter">
+        <!-- Top Bar with Prominent Add Alarm (+) Button -->
+        <div class="flex items-center justify-between mb-2">
+          <h1 class="text-xl font-semibold tracking-tight">المنبّه</h1>
+          <button onclick="openAlarmModal()" aria-label="إضافة منبّه جديد" class="w-10 h-10 rounded-full glass-card flex items-center justify-center text-[var(--accent)] tactile hover:border-[var(--accent)]/40">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+          </button>
+        </div>
+
+        <!-- Horological Header -->
+        <header class="pt-1 pb-7 text-center select-none">
+          <div id="next-alarm-countdown" class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full glass-subtle text-[12px] font-medium text-[var(--text-secondary)] mb-3">
+            لا يوجد منبّه مفعّل
+          </div>
+          <div id="live-clock" class="tabular-nums text-[68px] leading-none font-light tracking-[-0.03em] text-[var(--text-primary)]">
+            02:50
+          </div>
+          <div id="live-date" class="text-[13px] text-[var(--text-muted)] mt-2 font-normal">
+            الثلاثاء، 22 ديسمبر
+          </div>
+        </header>
+
+        <!-- Alarms List -->
+        <div id="alarms-list" class="space-y-3"></div>
+
+        <!-- Empty State -->
+        <div id="alarms-empty" class="hidden text-center py-14">
+          <div class="w-12 h-12 mx-auto mb-3 rounded-2xl glass-card flex items-center justify-center text-[var(--text-muted)]">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          </div>
+          <p class="text-sm text-[var(--text-secondary)]">لا توجد منبّهات مضافة</p>
+        </div>
+
+        <!-- Floating Glass Add Alarm Button -->
+        <button onclick="openAlarmModal()" aria-label="إضافة منبّه" class="fixed bottom-[98px] left-6 sm:left-auto sm:translate-x-[170px] w-14 h-14 rounded-full glass-strong flex items-center justify-center text-[var(--accent)] tactile z-20" style="box-shadow: 0 14px 32px -6px rgba(0,0,0,0.35), 0 0 0 1px var(--glass-specular) inset;">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+        </button>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- TAB 2: المؤقت (TIMER)                                     -->
+      <!-- ========================================================= -->
+      <section id="view-timer" class="hidden view-enter flex flex-col items-center">
+        <div class="w-full flex items-center justify-between mb-4">
+          <h1 class="text-2xl font-semibold tracking-tight">المؤقت</h1>
+          <span id="timer-state-badge" class="text-xs text-[var(--text-muted)] font-medium">جاهز</span>
+        </div>
+
+        <!-- Circular Glass Dial -->
+        <div class="relative w-64 h-64 rounded-full glass-card flex items-center justify-center my-4">
+          <svg class="w-[236px] h-[236px] -rotate-90" viewBox="0 0 240 240">
+            <circle cx="120" cy="120" r="106" fill="none" stroke="var(--glass-border)" stroke-width="5" />
+            <circle id="timer-ring" cx="120" cy="120" r="106" fill="none" stroke="var(--accent)" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="666.02" stroke-dashoffset="0" class="transition-all duration-300" />
+          </svg>
+          <div class="absolute inset-0 flex flex-col items-center justify-center">
+            <div id="timer-display" class="tabular-nums text-[44px] font-light tracking-tight text-[var(--text-primary)]">00:05:00</div>
+            <span id="timer-sub-label" class="text-xs text-[var(--text-muted)] mt-1">دقائق</span>
+          </div>
+        </div>
+
+        <!-- Quick Preset Glass Pills -->
+        <div id="timer-presets" class="flex flex-wrap justify-center gap-2 my-3 w-full">
+          <button onclick="setTimerPreset(60)" class="px-3.5 py-1.5 rounded-full glass-subtle text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] tactile">1 د</button>
+          <button onclick="setTimerPreset(300)" class="px-3.5 py-1.5 rounded-full glass-subtle text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] tactile">5 د</button>
+          <button onclick="setTimerPreset(600)" class="px-3.5 py-1.5 rounded-full glass-subtle text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] tactile">10 د</button>
+          <button onclick="setTimerPreset(900)" class="px-3.5 py-1.5 rounded-full glass-subtle text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] tactile">15 د</button>
+          <button onclick="setTimerPreset(1800)" class="px-3.5 py-1.5 rounded-full glass-subtle text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] tactile">30 د</button>
+        </div>
+
+        <!-- Custom H / M / S Steppers -->
+        <div id="timer-custom-inputs" class="w-full glass-card rounded-3xl p-4 my-3 grid grid-cols-3 gap-3 text-center">
+          <div>
+            <span class="text-[11px] text-[var(--text-muted)] block mb-1.5">ساعة</span>
+            <input id="t-hours" type="number" min="0" max="23" value="0" oninput="syncTimerInputs()" class="w-full text-center tabular-nums text-lg font-medium bg-transparent border border-[var(--glass-border)] rounded-2xl py-2 focus:outline-none focus:border-[var(--accent)]" />
+          </div>
+          <div>
+            <span class="text-[11px] text-[var(--text-muted)] block mb-1.5">دقيقة</span>
+            <input id="t-minutes" type="number" min="0" max="59" value="5" oninput="syncTimerInputs()" class="w-full text-center tabular-nums text-lg font-medium bg-transparent border border-[var(--glass-border)] rounded-2xl py-2 focus:outline-none focus:border-[var(--accent)]" />
+          </div>
+          <div>
+            <span class="text-[11px] text-[var(--text-muted)] block mb-1.5">ثانية</span>
+            <input id="t-seconds" type="number" min="0" max="59" value="0" oninput="syncTimerInputs()" class="w-full text-center tabular-nums text-lg font-medium bg-transparent border border-[var(--glass-border)] rounded-2xl py-2 focus:outline-none focus:border-[var(--accent)]" />
+          </div>
+        </div>
+
+        <!-- Tactile Controls -->
+        <div class="w-full flex items-center gap-3 mt-4">
+          <button onclick="resetTimer()" class="flex-1 py-3.5 rounded-full glass-card text-sm font-medium text-[var(--text-secondary)] tactile">إعادة تعيين</button>
+          <button id="timer-start-btn" onclick="toggleTimer()" class="flex-[1.5] py-3.5 rounded-full text-sm font-semibold text-white tactile" style="background: var(--accent); box-shadow: 0 10px 26px -6px var(--accent-glow);">بدء</button>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- TAB 3: الإعدادات (SETTINGS) — Refined Glass Groups        -->
+      <!-- ========================================================= -->
+      <section id="view-settings" class="hidden view-enter">
+        <h1 class="text-2xl font-semibold tracking-tight mb-5">الإعدادات</h1>
+
+        <!-- Group 1: المظهر -->
+        <div class="mb-5">
+          <div class="text-xs font-medium text-[var(--text-muted)] px-2 mb-2">المظهر</div>
+          <div class="glass-card rounded-3xl p-3">
+            <div class="grid grid-cols-3 gap-1.5 p-1 rounded-2xl glass-subtle text-xs font-medium">
+              <button onclick="setTheme('system')" id="theme-system" class="py-2 rounded-xl transition-all">تلقائي</button>
+              <button onclick="setTheme('light')" id="theme-light" class="py-2 rounded-xl transition-all">فاتح</button>
+              <button onclick="setTheme('dark')" id="theme-dark" class="py-2 rounded-xl transition-all">داكن</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Group 2: الصوت والاهتزاز -->
+        <div class="mb-5">
+          <div class="text-xs font-medium text-[var(--text-muted)] px-2 mb-2">الصوت والاهتزاز</div>
+          <div class="glass-card rounded-3xl divide-y divide-[var(--glass-border)] overflow-hidden">
+            <!-- Tone Picker Row -->
+            <button onclick="openToneModal()" class="w-full p-4 flex items-center justify-between text-right hover:bg-white/[0.03] transition-colors">
+              <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-2xl glass-subtle flex items-center justify-center text-[var(--text-secondary)]">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 9l10.5-3m0 6.553v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 11-.99-3.467l2.31-.66a2.25 2.25 0 001.632-2.163zm0 0V2.25L9 5.25v10.303m0 0v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 01-.99-3.467l2.31-.66A2.25 2.25 0 009 15.553z"/></svg>
+                </div>
+                <div>
+                  <div class="text-sm font-medium">نغمة المنبّه</div>
+                  <div id="current-tone-label" class="text-xs text-[var(--text-muted)]">رادار</div>
+                </div>
+              </div>
+              <svg class="w-4 h-4 text-[var(--text-muted)]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5"/></svg>
+            </button>
+
+            <!-- Volume Slider -->
+            <div class="p-4">
+              <div class="flex items-center justify-between mb-2.5">
+                <span class="text-sm font-medium">مستوى الصوت</span>
+                <span id="volume-pct" class="tabular-nums text-xs text-[var(--text-muted)]">100%</span>
+              </div>
+              <input id="volume-slider" type="range" min="20" max="100" value="100" oninput="updateVolume(this.value)" class="w-full" />
+            </div>
+
+            <!-- Vibration Toggle -->
+            <div class="p-4 flex items-center justify-between">
+              <span class="text-sm font-medium">الاهتزاز مع الرنين</span>
+              <button id="vib-switch" onclick="toggleVibration()" class="w-12 h-7 rounded-full p-1 flex items-center switch-track" style="background: var(--accent);">
+                <span id="vib-thumb" class="w-5 h-5 rounded-full bg-white shadow-sm switch-thumb -translate-x-5"></span>
+              </button>
+            </div>
+
+            <!-- Test Sound -->
+            <button onclick="previewCurrentTone()" class="w-full p-4 flex items-center justify-between text-right hover:bg-white/[0.03] transition-colors">
+              <span class="text-sm font-medium text-[var(--accent)]">اختبار الصوت</span>
+              <svg class="w-4 h-4 text-[var(--accent)]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.114 5.636a9 9 0 010 12.728M16.463 8.288a5.25 5.25 0 010 7.424M6.75 8.25l4.72-4.72a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z"/></svg>
+            </button>
+
+            <!-- Preview Full-Screen Disguised Alarm -->
+            <button onclick="triggerDisguisedAlarm({ type: 'sim', label: 'منبّه' })" class="w-full p-4 flex items-center justify-between text-right hover:bg-white/[0.03] transition-colors">
+              <span class="text-sm font-medium">معاينة شاشة الرنين</span>
+              <svg class="w-4 h-4 text-[var(--text-muted)]" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Group 4: حول التطبيق -->
+        <div class="glass-card rounded-3xl p-4 flex items-center justify-between text-xs text-[var(--text-muted)]">
+          <span>ساعة — الإصدار 2.0</span>
+          <span id="cloud-status-text">متصل</span>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- SUB-VIEW: قسم الأشخاص (PEOPLE)                            -->
+      <!-- ========================================================= -->
+      <section id="view-people" class="hidden view-enter">
+        <!-- Header -->
+        <div class="flex items-center justify-between mb-5">
+          <div class="flex items-center gap-2.5">
+            <button onclick="switchTab('settings')" class="w-9 h-9 rounded-full glass-card flex items-center justify-center text-[var(--text-secondary)] tactile">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
+            </button>
+            <h1 class="text-xl font-semibold">الأشخاص</h1>
+          </div>
+
+          <!-- In-App Activity Log Toggle -->
+          <button onclick="toggleActivityPanel()" class="relative w-9 h-9 rounded-full glass-card flex items-center justify-center text-[var(--text-secondary)] tactile" title="سجل التنبيهات">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0"/></svg>
+            <span id="activity-dot" class="hidden absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#E57336]"></span>
+          </button>
+        </div>
+
+        <!-- In-App Activity Log Panel -->
+        <div id="activity-panel" class="hidden mb-4 glass-card rounded-3xl p-4 view-enter">
+          <div class="flex items-center justify-between mb-2.5">
+            <span class="text-xs font-semibold text-[var(--text-secondary)]">سجل التنبيهات داخل التطبيق</span>
+            <button onclick="toggleActivityPanel()" class="text-xs text-[var(--text-muted)]">إغلاق</button>
+          </div>
+          <div id="activity-list" class="space-y-2 max-h-40 overflow-y-auto no-scrollbar text-xs"></div>
+        </div>
+
+        <!-- Account Setup Card (Shown if user hasn't claimed a username yet) -->
+        <div id="account-setup-card" class="glass-card rounded-3xl p-5 mb-5">
+          <h2 class="text-base font-semibold mb-1">إعداد اسم المستخدم</h2>
+          <p class="text-xs text-[var(--text-muted)] mb-4 leading-relaxed">اختر اسم مستخدم فريد ورمز من 4 أرقام لتتمكن من إرسال واستقبال التنبيهات من أي جهاز.</p>
+          <div class="space-y-3">
+            <input id="setup-username" type="text" dir="ltr" placeholder="username" class="w-full glass-subtle rounded-2xl px-4 py-3 text-sm focus:outline-none focus:border-[var(--accent)]" />
+            <input id="setup-pin" type="password" inputmode="numeric" maxlength="4" dir="ltr" placeholder="رمز من 4 أرقام (اختياري للدخول من جهاز آخر)" class="w-full glass-subtle rounded-2xl px-4 py-3 text-sm focus:outline-none focus:border-[var(--accent)]" />
+            <button onclick="claimOrLoginUsername()" id="setup-submit-btn" class="w-full py-3 rounded-2xl text-sm font-semibold text-white tactile" style="background: var(--accent);">حفظ / دخول</button>
+          </div>
+        </div>
+
+        <!-- Active Profile & People Content (Shown once username is set) -->
+        <div id="people-authenticated-area" class="hidden space-y-5">
+          <!-- My Username Pill -->
+          <div class="glass-card rounded-3xl p-4 flex items-center justify-between">
+            <div>
+              <div class="text-[11px] text-[var(--text-muted)]">حسابك الحالي</div>
+              <div id="my-username-label" class="text-sm font-semibold text-[var(--accent)] mt-0.5" dir="ltr">@user</div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="copyMyUsername()" class="px-3 py-1.5 rounded-full glass-subtle text-xs font-medium tactile">نسخ</button>
+              <button onclick="switchAccountPrompt()" class="px-3 py-1.5 rounded-full glass-subtle text-xs font-medium text-[var(--text-muted)] tactile">تبديل</button>
+            </div>
+          </div>
+
+          <!-- Search Bar -->
+          <div class="relative">
+            <input id="search-user-input" type="text" oninput="handleUserSearch()" placeholder="ابحث باسم المستخدم لإضافته..." class="w-full glass-card rounded-2xl py-3 pr-10 pl-4 text-sm focus:outline-none focus:border-[var(--accent)]" />
+            <svg class="w-4 h-4 text-[var(--text-muted)] absolute right-3.5 top-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/></svg>
+          </div>
+
+          <!-- Search Results -->
+          <div id="search-results-container" class="hidden space-y-2"></div>
+
+          <!-- Incoming Requests -->
+          <div id="incoming-requests-section" class="hidden">
+            <div class="text-xs font-medium text-[var(--text-muted)] px-1 mb-2">طلبات الإضافة الواردة</div>
+            <div id="incoming-requests-list" class="space-y-2"></div>
+          </div>
+
+          <!-- Approved People List -->
+          <div>
+            <div class="flex items-center justify-between px-1 mb-2">
+              <span class="text-xs font-medium text-[var(--text-muted)]">الأشخاص المضافون</span>
+              <span class="text-[11px] text-[var(--text-muted)]">اضغط للتنبيه</span>
+            </div>
+            <div id="approved-people-list" class="space-y-2.5"></div>
+            <div id="approved-people-empty" class="hidden glass-subtle rounded-3xl p-6 text-center text-xs text-[var(--text-muted)]">
+              لم تضف أي شخص بعد. ابحث باسم المستخدم أعلاه لإرسال طلب إضافة.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- SUB-VIEW: شاشة التنبيه عن بُعد (BIG CENTER RING BUTTON)    -->
+      <!-- ========================================================= -->
+      <section id="view-remote-ring" class="hidden view-enter flex flex-col items-center justify-between min-h-[76dvh]">
+        <!-- Top Bar -->
+        <div class="w-full flex items-center justify-between">
+          <button onclick="openPeopleView()" class="w-9 h-9 rounded-full glass-card flex items-center justify-center text-[var(--text-secondary)] tactile">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
+          </button>
+          <div class="text-center">
+            <div id="target-user-name" class="text-base font-semibold" dir="ltr">@username</div>
+            <div class="text-[11px] text-[var(--text-muted)]">تنبيه مباشر</div>
+          </div>
+          <!-- Discreet Single-Device Simulation Button -->
+          <button onclick="triggerDisguisedAlarm({ type: 'sim' })" class="px-2.5 py-1.5 rounded-full glass-subtle text-[11px] text-[var(--text-muted)] hover:text-[var(--text-primary)] tactile" title="محاكاة استلام الرنين">
+            محاكاة
+          </button>
+        </div>
+
+        <!-- Live Status Pill -->
+        <div id="remote-status-pill" class="px-4 py-1.5 rounded-full glass-subtle text-xs font-medium text-[var(--text-secondary)] transition-all">
+          جاهز للتنبيه
+        </div>
+
+        <!-- HUGE TACTILE CENTER RING BUTTON -->
+        <div class="relative my-8 flex items-center justify-center">
+          <div id="remote-shockwaves" class="hidden absolute inset-0">
+            <span class="shockwave-ring"></span>
+            <span class="shockwave-ring shockwave-ring-2"></span>
+            <span class="shockwave-ring shockwave-ring-3"></span>
+          </div>
+
+          <button id="big-ring-button" onclick="sendRemoteRing()" class="relative z-10 w-48 h-48 rounded-full flex flex-col items-center justify-center gap-2.5 text-white tactile select-none" style="background: linear-gradient(145deg, var(--accent), #b94e18); box-shadow: 0 24px 54px -10px var(--accent-glow), 0 1px 1px rgba(255,255,255,0.35) inset;">
+            <svg id="big-ring-svg" class="w-12 h-12" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0"/>
+            </svg>
+            <span id="big-ring-text" class="text-sm font-semibold tracking-wide">اضغط للتنبيه</span>
+          </button>
+        </div>
+
+        <p class="text-[11px] text-center text-[var(--text-muted)] max-w-[260px] leading-relaxed">
+          يرنّ لدى الطرف الثاني كمنبّه طبيعي تماماً بدون أي اسم أو إشعار خارجي.
+        </p>
+      </section>
+
+    </main>
+
+    <!-- ========================================================= -->
+    <!-- FLOATING LIQUID GLASS BOTTOM DOCK                         -->
+    <!-- ========================================================= -->
+    <div id="bottom-dock-wrapper" class="fixed bottom-5 left-1/2 -translate-x-1/2 w-[calc(100%-40px)] max-w-[360px] z-30">
+      <nav class="floating-dock rounded-full p-1.5 relative grid grid-cols-3 items-center">
+        <!-- Sliding Glass Indicator Pill -->
+        <div id="dock-active-pill" class="absolute top-1.5 bottom-1.5 right-1.5 w-[calc((100%-12px)/3)] rounded-full pointer-events-none"></div>
+
+        <button onclick="switchTab('alarm')" id="dock-alarm" class="relative z-10 py-2.5 flex flex-col items-center justify-center gap-0.5 text-[var(--accent)] transition-colors">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          <span class="text-[11px] font-semibold">المنبّه</span>
+        </button>
+
+        <button onclick="switchTab('timer')" id="dock-timer" class="relative z-10 py-2.5 flex flex-col items-center justify-center gap-0.5 text-[var(--text-muted)] transition-colors">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0zM9 2h6"/></svg>
+          <span class="text-[11px] font-medium">المؤقت</span>
+        </button>
+
+        <button onclick="switchTab('settings')" id="dock-settings" class="relative z-10 py-2.5 flex flex-col items-center justify-center gap-0.5 text-[var(--text-muted)] transition-colors">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.431l-1.003.827c-.293.24-.438.613-.431.992a6.759 6.759 0 010 .255c-.007.378.138.75.43.99l1.005.828c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.02-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.431l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 010-.255c.007-.378-.138-.75-.43-.99l-1.004-.828a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.281z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          <span class="text-[11px] font-medium">الإعدادات</span>
+        </button>
+      </nav>
     </div>
   </div>
 
-  <main class="shell">
-    <!-- Brand + Direct APK Download Banner -->
-    <section class="glass" style="padding: 16px 18px;">
-      <div class="row">
-        <div style="display: flex; align-items: center; gap: 12px;">
-          <!-- Minimalist matte circular white-hands icon (zero center glow) -->
-          <svg width="46" height="46" viewBox="0 0 100 100" aria-label="شعار ساعة">
-            <rect width="100" height="100" rx="50" fill="#090A0D" />
-            <circle cx="50" cy="50" r="34" fill="none" stroke="#FFFFFF" stroke-width="5.5" />
-            <line x1="50" y1="50" x2="34" y2="38" stroke="#FFFFFF" stroke-width="5.5" stroke-linecap="round" />
-            <line x1="50" y1="50" x2="68" y2="32" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round" />
-            <circle cx="50" cy="50" r="4" fill="#FFFFFF" />
-          </svg>
-          <div>
-            <div style="font-size: 18px; font-weight: 700;">ساعة</div>
-            <div class="muted" style="font-size: 12px;">منبّه ومؤقت — أندرويد وويب</div>
-          </div>
-        </div>
-        <a
-          class="btn btn-accent"
-          style="min-height: 44px; padding: 0 16px; font-size: 13px;"
-          href="https://github.com/ansjrr/time/releases/download/latest/saah-app.apk"
-          target="_blank"
-        >
-          تحميل APK
-        </a>
+  <!-- ========================================================= -->
+  <!-- GLASS BOTTOM SHEET: ADD / EDIT ALARM                      -->
+  <!-- ========================================================= -->
+  <div id="alarm-modal" class="hidden fixed inset-0 bg-black/55 backdrop-blur-sm z-40 flex items-end sm:items-center justify-center p-4">
+    <div class="w-full max-w-[420px] glass-strong rounded-[32px] p-6 view-enter">
+      <div class="flex items-center justify-between mb-5">
+        <h3 id="alarm-modal-title" class="text-lg font-semibold">إضافة منبّه جديد</h3>
+        <button onclick="closeAlarmModal()" class="text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)]">إلغاء</button>
       </div>
-    </section>
-
-    <!-- In-App Dismissal Confirmation Banner -->
-    <div id="dismiss-banner" class="glass hidden" style="padding: 12px 18px; border-color: rgba(52,211,153,0.5); color: var(--success); font-size: 13px; text-align: center; cursor: pointer;"></div>
-
-    <!-- TAB 1: ALARMS -->
-    <section id="view-alarm" style="display: flex; flex-direction: column; gap: 14px;">
-      <div class="row" style="padding: 0 4px;">
+      <div class="space-y-4">
+        <input id="modal-alarm-time" type="time" value="07:30" class="w-full text-center tabular-nums text-4xl font-light glass-subtle rounded-2xl py-4 focus:outline-none focus:border-[var(--accent)]" />
+        <input id="modal-alarm-label" type="text" placeholder="التسمية (اختياري، الافتراضي: منبّه)" class="w-full glass-subtle rounded-2xl px-4 py-3 text-sm focus:outline-none focus:border-[var(--accent)]" />
         <div>
-          <h1 style="margin: 0; font-size: 26px; font-weight: 700;">المنبّه</h1>
-          <div id="live-clock" class="num muted" style="font-size: 14px; margin-top: 2px;">--:--:--</div>
+          <span class="text-xs text-[var(--text-muted)] block mb-2">التكرار</span>
+          <div id="modal-days-row" class="grid grid-cols-7 gap-1.5 text-center text-xs"></div>
         </div>
-        <button id="add-alarm-toggle" class="icon-btn" aria-label="إضافة منبّه">+</button>
-      </div>
-
-      <div id="alarm-editor" class="glass hidden" style="padding: 18px; display: flex; flex-direction: column; gap: 12px;">
-        <div style="font-weight: 600;">منبّه جديد</div>
-        <input id="alarm-time-input" class="input num" type="time" value="07:30" />
-        <input id="alarm-label-input" class="input" type="text" placeholder="التسمية (اختياري)" maxlength="60" />
-        <div class="row">
-          <button id="alarm-cancel-btn" class="btn" style="flex: 1;">إلغاء</button>
-          <button id="alarm-save-btn" class="btn btn-accent" style="flex: 1.5;">حفظ المنبّه</button>
-        </div>
-      </div>
-
-      <div id="alarms-list" style="display: flex; flex-direction: column; gap: 12px;"></div>
-    </section>
-
-    <!-- TAB 2: TIMER -->
-    <section id="view-timer" class="hidden" style="display: flex; flex-direction: column; gap: 16px;">
-      <h1 style="margin: 0; font-size: 26px; font-weight: 700; padding: 0 4px;">المؤقت</h1>
-      <div class="glass" style="padding: 32px 20px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 20px;">
-        <div id="timer-display" class="num" style="font-size: 56px; font-weight: 300; letter-spacing: 2px;">05:00</div>
-        <div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;">
-          <button class="btn" data-preset="60">1 د</button>
-          <button class="btn" data-preset="300">5 د</button>
-          <button class="btn" data-preset="600">10 د</button>
-          <button class="btn" data-preset="1800">30 د</button>
-        </div>
-        <div class="row" style="width: 100%; max-width: 300px;">
-          <button id="timer-reset-btn" class="btn" style="flex: 1;">إعادة ضبط</button>
-          <button id="timer-toggle-btn" class="btn btn-accent" style="flex: 1.4;">تشغيل</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 3: SETTINGS -->
-    <section id="view-settings" class="hidden" style="display: flex; flex-direction: column; gap: 16px;">
-      <h1 style="margin: 0; font-size: 26px; font-weight: 700; padding: 0 4px;">الإعدادات</h1>
-
-      <div class="glass" style="padding: 14px;">
-        <div class="muted" style="margin-bottom: 10px; padding: 0 6px;">المظهر</div>
-        <div class="theme-seg">
-          <button data-theme="dark" class="active">داكن</button>
-          <button data-theme="light">فاتح</button>
-          <button data-theme="system">تلقائي</button>
-        </div>
-      </div>
-
-      <div class="glass" style="padding: 16px; display: flex; flex-direction: column; gap: 14px;">
-        <div class="row">
-          <div>
-            <div style="font-weight: 600;">نغمة المنبّه</div>
-            <div class="muted" style="font-size: 12px;">محرك صوتي عالي وواضح</div>
-          </div>
-          <select id="tone-select" class="input" style="width: auto; min-width: 130px;">
-            <option value="radar">رادار</option>
-            <option value="piezo">رقمي حاد</option>
-            <option value="twinbell">جرس معدني</option>
-            <option value="deeppulse">نبض عميق</option>
-            <option value="chime">تنبيه فوري</option>
+        <div>
+          <span class="text-xs text-[var(--text-muted)] block mb-2">نغمة المنبّه</span>
+          <select id="modal-alarm-tone" class="w-full glass-subtle rounded-2xl px-4 py-3 text-sm focus:outline-none focus:border-[var(--accent)] bg-transparent">
+            <option value="default" class="text-slate-900">النغمة الافتراضية</option>
+            <option value="radar" class="text-slate-900">رادار</option>
+            <option value="piezo" class="text-slate-900">رقمي حاد</option>
+            <option value="twinbell" class="text-slate-900">جرس معدني</option>
+            <option value="deeppulse" class="text-slate-900">نبض عميق</option>
+            <option value="chime" class="text-slate-900">تنبيه فوري</option>
           </select>
         </div>
-        <div class="row">
-          <button id="test-sound-btn" class="btn" style="flex: 1;">اختبار الصوت</button>
-          <button id="preview-screen-btn" class="btn" style="flex: 1;">معاينة شاشة الرنين</button>
+        <div class="flex items-center gap-2.5 pt-2">
+          <button id="modal-delete-alarm-btn" onclick="deleteEditingAlarm()" class="hidden flex-1 py-3.5 rounded-full glass-subtle text-sm font-medium text-rose-400 hover:bg-rose-500/10 tactile">حذف المنبّه</button>
+          <button onclick="saveAlarmFromModal()" class="flex-[1.6] py-3.5 rounded-full text-sm font-semibold text-white tactile" style="background: var(--accent);">حفظ المنبّه</button>
         </div>
       </div>
+    </div>
+  </div>
 
-      <div id="open-people-btn" class="glass" style="padding: 18px; cursor: pointer;">
-        <div class="row">
-          <div>
-            <div style="font-weight: 600;">الأشخاص</div>
-            <div id="settings-people-sub" class="muted" style="font-size: 12px;">إنشاء حساب أو تسجيل الدخول</div>
-          </div>
-          <span class="muted" style="font-size: 20px;">‹</span>
-        </div>
+  <!-- ========================================================= -->
+  <!-- GLASS MODAL: TONE SELECTOR                                -->
+  <!-- ========================================================= -->
+  <div id="tone-modal" class="hidden fixed inset-0 bg-black/55 backdrop-blur-sm z-40 flex items-end sm:items-center justify-center p-4">
+    <div class="w-full max-w-[420px] glass-strong rounded-[32px] p-6 view-enter">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-semibold">اختر نغمة المنبّه</h3>
+        <button onclick="closeToneModal()" class="text-xs text-[var(--accent)] font-semibold">تم</button>
       </div>
-    </section>
+      <div id="tone-options-list" class="space-y-2"></div>
+    </div>
+  </div>
 
-    <!-- SUB-SCREEN: PEOPLE (Username + 4-digit PIN, ZERO Google Sign-In) -->
-    <section id="view-people" class="hidden" style="display: flex; flex-direction: column; gap: 14px;">
-      <div class="row">
-        <div style="display: flex; align-items: center; gap: 10px;">
-          <button id="people-back-btn" class="icon-btn" aria-label="رجوع">›</button>
-          <h2 style="margin: 0; font-size: 22px;">الأشخاص</h2>
-        </div>
+  <!-- ========================================================= -->
+  <!-- 100% DISGUISED FULL-SCREEN ALARM OVERLAY                  -->
+  <!-- (ZERO Sender Info — Authentic Native Phone Alarm)         -->
+  <!-- ========================================================= -->
+  <div id="disguised-alarm-overlay" class="hidden fixed inset-0 z-50 bg-[#08090C]/95 backdrop-blur-3xl text-white flex flex-col items-center justify-between py-16 px-6 select-none">
+    <div class="text-xs font-medium tracking-widest uppercase text-white/40">منبّه</div>
+
+    <div class="flex flex-col items-center text-center">
+      <div class="w-16 h-16 rounded-full bg-white/[0.06] border border-white/10 flex items-center justify-center mb-7 animate-bell">
+        <svg class="w-8 h-8 text-[#E57336]" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/>
+        </svg>
       </div>
+      <div id="overlay-clock" class="tabular-nums text-[84px] leading-none font-extralight tracking-tight">02:50</div>
+      <div id="overlay-label" class="text-sm text-white/55 mt-3">منبّه</div>
+    </div>
 
-      <div id="people-auth-card" class="glass" style="padding: 20px; display: flex; flex-direction: column; gap: 12px;">
-        <div style="text-align: center; font-weight: 600; font-size: 16px;">حسابك داخل التطبيق</div>
-        <div class="muted" style="text-align: center; font-size: 12px;">بدون حساب Google — فقط اسم مستخدم وكلمة مرور من 4 أرقام أو أكثر.</div>
-        <div class="seg">
-          <button id="tab-register" class="active">إنشاء حساب</button>
-          <button id="tab-login">تسجيل الدخول</button>
-        </div>
-        <input id="auth-username" class="input" dir="ltr" placeholder="@username" autocomplete="username" />
-        <input id="auth-password" class="input" dir="ltr" type="password" placeholder="كلمة المرور (4 أرقام أو أكثر)" autocomplete="current-password" />
-        <div id="auth-error" class="hidden" style="color: var(--danger); font-size: 13px; text-align: center;"></div>
-        <button id="auth-submit-btn" class="btn btn-accent" style="width: 100%;">إنشاء الحساب</button>
-      </div>
-
-      <div id="people-signed-in" class="hidden" style="display: flex; flex-direction: column; gap: 14px;">
-        <div class="glass" style="padding: 16px;">
-          <div class="row">
-            <div>
-              <div class="muted" style="font-size: 12px;">حسابك الحالي</div>
-              <div id="active-handle" style="color: var(--accent); font-weight: 600;" dir="ltr">@user</div>
-            </div>
-            <button id="signout-btn" class="btn" style="min-height: 40px; padding: 0 14px;">خروج</button>
-          </div>
-        </div>
-
-        <div class="row">
-          <input id="search-input" class="input" placeholder="ابحث باسم المستخدم لإضافته..." />
-          <button id="search-btn" class="btn btn-accent">بحث</button>
-        </div>
-        <div id="search-result"></div>
-        <div id="requests-container" style="display: flex; flex-direction: column; gap: 10px;"></div>
-        <div id="contacts-container" style="display: flex; flex-direction: column; gap: 10px;"></div>
-      </div>
-    </section>
-
-    <!-- SUB-SCREEN: REMOTE RING -->
-    <section id="view-ring" class="hidden" style="display: flex; flex-direction: column; align-items: center; gap: 28px; padding-top: 8px;">
-      <div class="row" style="width: 100%;">
-        <button id="ring-back-btn" class="icon-btn" aria-label="رجوع">›</button>
-        <div style="text-align: center;">
-          <div id="ring-target-handle" style="font-weight: 600;" dir="ltr">@target</div>
-          <div class="muted" style="font-size: 12px;">تنبيه مباشر</div>
-        </div>
-        <button id="ring-preview-btn" class="btn" style="min-height: 42px; padding: 0 14px; font-size: 12px;">معاينة</button>
-      </div>
-      <div id="ring-status-pill" class="glass-subtle" style="padding: 8px 18px; font-size: 13px;">جاهز للتنبيه</div>
-      <button id="big-ring-btn" class="big-ring-btn">
-        <span style="font-size: 40px;">🔔</span>
-        <span id="big-ring-text">اضغط للتنبيه</span>
+    <div class="w-full max-w-[320px] space-y-3">
+      <button onclick="stopDisguisedAlarm()" class="w-full py-4 rounded-full text-base font-semibold text-white tactile" style="background: #E57336; box-shadow: 0 16px 40px -8px rgba(229,115,54,0.5);">
+        إيقاف
       </button>
-      <div class="muted" style="text-align: center; max-width: 280px; font-size: 12px;">
-        يرنّ كمنبّه طبيعي تماماً بدون إظهار اسم المرسل أو إشعار خارجي.
-      </div>
-    </section>
-  </main>
+      <button onclick="snoozeDisguisedAlarm()" class="w-full py-3.5 rounded-full bg-white/10 border border-white/10 text-sm font-medium text-white/80 tactile">
+        غفوة 5 دقائق
+      </button>
+    </div>
+  </div>
 
-  <nav class="dock" aria-label="التنقل الرئيسي">
-    <button class="dock-btn active" data-tab="alarm">المنبّه</button>
-    <button class="dock-btn" data-tab="timer">المؤقت</button>
-    <button class="dock-btn" data-tab="settings">الإعدادات</button>
-  </nav>
+  <!-- Subtle Floating Toast -->
+  <div id="toast" class="hidden fixed top-6 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-full glass-strong text-xs font-medium whitespace-nowrap"></div>
 
-  <script>
-    (() => {
-      const STORAGE = {
-        alarms: "saah_web_alarms_v1",
-        accounts: "saah_web_accounts_v1",
-        activeUid: "saah_web_active_uid_v1",
-        connections: "saah_web_conns_v1",
-        rings: "saah_web_rings_v1",
-        prefs: "saah_web_prefs_v1"
-      };
+  <!-- ========================================================= -->
+  <!-- APPLICATION + FIREBASE + HIGH-OUTPUT WEB AUDIO ENGINE     -->
+  <!-- ========================================================= -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, updateDoc, addDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-      const readJson = (k, fallback) => {
-        try { return JSON.parse(localStorage.getItem(k)) ?? fallback; } catch { return fallback; }
-      };
-      const writeJson = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+    // ---------------- 1. HIGH-OUTPUT WEB AUDIO ENGINE ----------------
+    const TONES = [
+      { id: 'radar', name: 'رادار', desc: 'نبض حاد وسريع يوقظ فوراً' },
+      { id: 'piezo', name: 'رقمي حاد', desc: 'صفير ساعة رقمية كلاسيكية عالي التردد' },
+      { id: 'twinbell', name: 'جرس معدني', desc: 'طرق جرس معدني مزدوج قوي' },
+      { id: 'deeppulse', name: 'نبض عميق', desc: 'إيقاع عميق مع رنين معدني واضح' },
+      { id: 'chime', name: 'تنبيه فوري', desc: 'رنين متصاعد حاد وواضح' },
+    ];
 
-      let alarms = readJson(STORAGE.alarms, []);
-      let accounts = readJson(STORAGE.accounts, []);
-      let activeUid = localStorage.getItem(STORAGE.activeUid) || null;
-      let connections = readJson(STORAGE.connections, []);
-      let rings = readJson(STORAGE.rings, []);
-      let prefs = readJson(STORAGE.prefs, { theme: "dark", tone: "radar" });
-
-      let isRegisterMode = true;
-      let selectedConnection = null;
-      let activeRingId = null;
-      let audioCtx = null;
-      let alarmLoopId = null;
-
-      // Timer state
-      let timerTotal = 300;
-      let timerLeft = 300;
-      let timerHandle = null;
-
-      const $ = (id) => document.getElementById(id);
-
-      function showToast(msg) {
-        const el = $("toast");
-        el.textContent = msg;
-        el.classList.remove("hidden");
-        clearTimeout(showToast._t);
-        showToast._t = setTimeout(() => el.classList.add("hidden"), 2500);
+    class LoudAlarmEngine {
+      constructor() {
+        this.ctx = null;
+        this.masterGain = null;
+        this.compressor = null;
+        this.loopTimer = null;
+        this.previewTimer = null;
+        this.vibTimer = null;
+        this.volume = 1.0;
       }
 
-      function showBanner(msg) {
-        const el = $("dismiss-banner");
-        el.textContent = msg;
-        el.classList.remove("hidden");
-        clearTimeout(showBanner._t);
-        showBanner._t = setTimeout(() => el.classList.add("hidden"), 5000);
-      }
-      $("dismiss-banner").onclick = () => $("dismiss-banner").classList.add("hidden");
+      init() {
+        if (!this.ctx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioContext();
+          this.compressor = this.ctx.createDynamicsCompressor();
+          this.compressor.threshold.setValueAtTime(-14, this.ctx.currentTime);
+          this.compressor.knee.setValueAtTime(12, this.ctx.currentTime);
+          this.compressor.ratio.setValueAtTime(12, this.ctx.currentTime);
+          this.compressor.attack.setValueAtTime(0.002, this.ctx.currentTime);
+          this.compressor.release.setValueAtTime(0.15, this.ctx.currentTime);
 
-      // Web Crypto PBKDF2 password hashing (supports 4+ digits)
-      async function hashPassword(password, saltBytes) {
-        const enc = new TextEncoder();
-        const keyMaterial = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]);
-        const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: saltBytes, iterations: 10000, hash: "SHA-256" }, keyMaterial, 256);
-        return btoa(String.fromCharCode(...new Uint8Array(bits)));
-      }
+          this.masterGain = this.ctx.createGain();
+          this.masterGain.gain.setValueAtTime(this.volume * 1.45, this.ctx.currentTime);
 
-      function normalizeUsername(raw) {
-        return String(raw || "").trim().toLowerCase().replace(/^@/, "").replace(/[^a-z0-9_]/g, "");
-      }
-
-      function currentAccount() {
-        return accounts.find((a) => a.uid === activeUid) || null;
-      }
-
-      // Loud Web Audio Alarm Engine
-      function playPulse(tone) {
-        const Ctx = window.AudioContext || window.webkitAudioContext;
-        if (!audioCtx) audioCtx = new Ctx();
-        if (audioCtx.state === "suspended") audioCtx.resume();
-        const now = audioCtx.currentTime;
-        const freqs = { radar: [1046, 1396], piezo: [2400, 2800], twinbell: [880, 1320], deeppulse: [440, 880], chime: [784, 1175] }[tone] || [1046, 1396];
-        freqs.forEach((f, idx) => {
-          const osc = audioCtx.createOscillator();
-          const gain = audioCtx.createGain();
-          osc.type = tone === "piezo" ? "square" : "sawtooth";
-          osc.frequency.setValueAtTime(f, now + idx * 0.14);
-          gain.gain.setValueAtTime(0.001, now + idx * 0.14);
-          gain.gain.exponentialRampToValueAtTime(0.32, now + idx * 0.14 + 0.02);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.13);
-          osc.connect(gain).connect(audioCtx.destination);
-          osc.start(now + idx * 0.14);
-          osc.stop(now + idx * 0.14 + 0.14);
-        });
-      }
-
-      function startRingingOverlay(label, ringId = null) {
-        activeRingId = ringId;
-        $("ring-label").textContent = label || "منبّه";
-        const now = new Date();
-        $("ring-clock").textContent = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-        $("ring-overlay").classList.remove("hidden");
-        clearInterval(alarmLoopId);
-        playPulse(prefs.tone);
-        alarmLoopId = setInterval(() => playPulse(prefs.tone), 850);
-      }
-
-      function stopRingingOverlay() {
-        clearInterval(alarmLoopId);
-        alarmLoopId = null;
-        $("ring-overlay").classList.add("hidden");
-        if (activeRingId) {
-          const r = rings.find((x) => x.id === activeRingId);
-          if (r && r.status !== "dismissed") {
-            r.status = "dismissed";
-            r.dismissedAt = Date.now();
-            writeJson(STORAGE.rings, rings);
-            showBanner(`أوقف @${r.toUsername} المنبّه للتو ✓`);
-            renderRemoteRing();
-          }
-          activeRingId = null;
+          this.compressor.connect(this.masterGain);
+          this.masterGain.connect(this.ctx.destination);
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume();
         }
       }
 
-      $("ring-stop-btn").onclick = stopRingingOverlay;
-      $("ring-snooze-btn").onclick = () => {
-        stopRingingOverlay();
-        showToast("تم ضبط الغفوة لمدة 5 دقائق");
-      };
-
-      // Theme
-      function applyTheme(mode) {
-        prefs.theme = mode;
-        writeJson(STORAGE.prefs, prefs);
-        const isLight = mode === "light" || (mode === "system" && window.matchMedia("(prefers-color-scheme: light)").matches);
-        document.documentElement.classList.toggle("light", isLight);
-        document.querySelectorAll(".theme-seg button").forEach((b) => b.classList.toggle("active", b.dataset.theme === mode));
-      }
-      document.querySelectorAll(".theme-seg button").forEach((b) => (b.onclick = () => applyTheme(b.dataset.theme)));
-      $("tone-select").value = prefs.tone;
-      $("tone-select").onchange = (e) => { prefs.tone = e.target.value; writeJson(STORAGE.prefs, prefs); };
-      $("test-sound-btn").onclick = () => playPulse(prefs.tone);
-      $("preview-screen-btn").onclick = () => startRingingOverlay("منبّه");
-
-      // Navigation
-      function showView(name) {
-        ["alarm", "timer", "settings", "people", "ring"].forEach((v) => $(`view-${v}`).classList.toggle("hidden", v !== name));
-        const dockTab = name === "people" || name === "ring" ? "settings" : name;
-        document.querySelectorAll(".dock-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === dockTab));
-        if (name === "people") renderPeople();
-        if (name === "settings") renderSettings();
-        if (name === "ring") renderRemoteRing();
-      }
-      document.querySelectorAll(".dock-btn").forEach((b) => (b.onclick = () => showView(b.dataset.tab)));
-      $("open-people-btn").onclick = () => showView("people");
-      $("people-back-btn").onclick = () => showView("settings");
-      $("ring-back-btn").onclick = () => showView("people");
-      $("ring-preview-btn").onclick = () => startRingingOverlay("منبّه");
-
-      // Alarms
-      function renderAlarms() {
-        const list = $("alarms-list");
-        list.replaceChildren();
-        if (!alarms.length) {
-          const empty = document.createElement("div");
-          empty.className = "glass";
-          empty.style.cssText = "padding: 28px; text-align: center;";
-          empty.innerHTML = "";
-          const p = document.createElement("div");
-          p.className = "muted";
-          p.textContent = "لا توجد منبّهات حالياً — اضغط (+) لإضافة منبّه";
-          empty.appendChild(p);
-          list.appendChild(empty);
-          return;
+      setVolume(pct) {
+        this.volume = Math.max(0.2, Math.min(1, pct / 100));
+        if (this.masterGain && this.ctx) {
+          this.masterGain.gain.setValueAtTime(this.volume * 1.45, this.ctx.currentTime);
         }
-        alarms.sort((a, b) => a.time.localeCompare(b.time)).forEach((a) => {
-          const card = document.createElement("div");
-          card.className = "glass row";
-          card.style.padding = "18px";
-          const left = document.createElement("div");
-          const t = document.createElement("div");
-          t.className = "num";
-          t.style.cssText = "font-size: 32px; font-weight: 300;";
-          t.textContent = a.time;
-          const lbl = document.createElement("div");
-          lbl.className = "muted";
-          lbl.textContent = a.label || "منبّه";
-          left.append(t, lbl);
-
-          const right = document.createElement("div");
-          right.style.cssText = "display: flex; align-items: center; gap: 10px;";
-          const del = document.createElement("button");
-          del.className = "icon-btn";
-          del.style.cssText = "width: 40px; height: 40px; font-size: 16px;";
-          del.textContent = "✕";
-          del.onclick = () => {
-            alarms = alarms.filter((x) => x.id !== a.id);
-            writeJson(STORAGE.alarms, alarms);
-            renderAlarms();
-            showToast("تم حذف المنبّه");
-          };
-          const sw = document.createElement("button");
-          sw.className = "switch" + (a.enabled ? " on" : "");
-          sw.onclick = () => {
-            a.enabled = !a.enabled;
-            writeJson(STORAGE.alarms, alarms);
-            renderAlarms();
-          };
-          right.append(del, sw);
-          card.append(left, right);
-          list.appendChild(card);
-        });
       }
 
-      $("add-alarm-toggle").onclick = () => $("alarm-editor").classList.toggle("hidden");
-      $("alarm-cancel-btn").onclick = () => $("alarm-editor").classList.add("hidden");
-      $("alarm-save-btn").onclick = () => {
-        const time = $("alarm-time-input").value || "07:30";
-        const label = $("alarm-label-input").value.trim().slice(0, 60);
-        alarms.push({ id: "a_" + Date.now(), time, label, enabled: true, lastFired: "" });
-        writeJson(STORAGE.alarms, alarms);
-        $("alarm-label-input").value = "";
-        $("alarm-editor").classList.add("hidden");
-        renderAlarms();
-        showToast("تمت إضافة المنبّه");
-      };
+      playPattern(toneId) {
+        this.init();
+        const now = this.ctx.currentTime;
 
-      // Live Clock + Alarm Trigger Check
-      setInterval(() => {
-        const now = new Date();
-        const hh = String(now.getHours()).padStart(2, "0");
-        const mm = String(now.getMinutes()).padStart(2, "0");
-        const ss = String(now.getSeconds()).padStart(2, "0");
-        $("live-clock").textContent = `${hh}:${mm}:${ss}`;
-        const hm = `${hh}:${mm}`;
-        const key = `${now.toDateString()}_${hm}`;
-        alarms.forEach((a) => {
-          if (a.enabled && a.time === hm && a.lastFired !== key) {
-            a.lastFired = key;
-            writeJson(STORAGE.alarms, alarms);
-            startRingingOverlay(a.label || "منبّه");
+        if (toneId === 'radar') {
+          // Sharp urgent iOS-inspired resonant pulse
+          const freqs = [1318.5, 1760, 1318.5, 2093];
+          freqs.forEach((f, i) => {
+            const t = now + i * 0.14;
+            const osc1 = this.ctx.createOscillator();
+            const osc2 = this.ctx.createOscillator();
+            const filter = this.ctx.createBiquadFilter();
+            const gain = this.ctx.createGain();
+
+            osc1.type = 'sawtooth';
+            osc2.type = 'triangle';
+            osc1.frequency.setValueAtTime(f, t);
+            osc2.frequency.setValueAtTime(f * 2, t);
+
+            filter.type = 'bandpass';
+            filter.frequency.setValueAtTime(f * 1.4, t);
+            filter.Q.setValueAtTime(4.5, t);
+
+            gain.gain.setValueAtTime(0.001, t);
+            gain.gain.exponentialRampToValueAtTime(0.9, t + 0.012);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+
+            osc1.connect(filter);
+            osc2.connect(filter);
+            filter.connect(gain);
+            gain.connect(this.compressor);
+
+            osc1.start(t); osc2.start(t);
+            osc1.stop(t + 0.13); osc2.stop(t + 0.13);
+          });
+        } else if (toneId === 'piezo') {
+          // Loud 4-pulse 2048Hz + 4096Hz classic digital alarm
+          for (let i = 0; i < 4; i++) {
+            const t = now + i * 0.125;
+            [2048, 4096].forEach((freq, idx) => {
+              const osc = this.ctx.createOscillator();
+              const gain = this.ctx.createGain();
+              osc.type = 'square';
+              osc.frequency.setValueAtTime(freq, t);
+              gain.gain.setValueAtTime(0.001, t);
+              gain.gain.linearRampToValueAtTime(idx === 0 ? 0.55 : 0.35, t + 0.005);
+              gain.gain.setValueAtTime(idx === 0 ? 0.55 : 0.35, t + 0.065);
+              gain.gain.linearRampToValueAtTime(0.001, t + 0.075);
+              osc.connect(gain);
+              gain.connect(this.compressor);
+              osc.start(t);
+              osc.stop(t + 0.08);
+            });
           }
-        });
-      }, 1000);
+        } else if (toneId === 'twinbell') {
+          // Rapid FM metallic mechanical twin-bell clapper
+          for (let i = 0; i < 10; i++) {
+            const t = now + i * 0.065;
+            const carrier = this.ctx.createOscillator();
+            const mod = this.ctx.createOscillator();
+            const modGain = this.ctx.createGain();
+            const gain = this.ctx.createGain();
 
-      // Timer
-      function renderTimer() {
-        const m = String(Math.floor(timerLeft / 60)).padStart(2, "0");
-        const s = String(timerLeft % 60).padStart(2, "0");
-        $("timer-display").textContent = `${m}:${s}`;
-        $("timer-toggle-btn").textContent = timerHandle ? "إيقاف مؤقت" : "تشغيل";
-      }
-      document.querySelectorAll("[data-preset]").forEach((b) => {
-        b.onclick = () => {
-          if (timerHandle) return;
-          timerTotal = Number(b.dataset.preset);
-          timerLeft = timerTotal;
-          renderTimer();
-        };
-      });
-      $("timer-toggle-btn").onclick = () => {
-        if (timerHandle) {
-          clearInterval(timerHandle);
-          timerHandle = null;
-          renderTimer();
+            carrier.type = 'sine';
+            carrier.frequency.setValueAtTime(1480 + (i % 2) * 120, t);
+            mod.type = 'square';
+            mod.frequency.setValueAtTime(2960, t);
+            modGain.gain.setValueAtTime(950, t);
+
+            gain.gain.setValueAtTime(0.001, t);
+            gain.gain.exponentialRampToValueAtTime(0.85, t + 0.005);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
+
+            mod.connect(modGain);
+            modGain.connect(carrier.frequency);
+            carrier.connect(gain);
+            gain.connect(this.compressor);
+
+            carrier.start(t); mod.start(t);
+            carrier.stop(t + 0.062); mod.stop(t + 0.062);
+          }
+        } else if (toneId === 'deeppulse') {
+          // Sub-bass thump + bright metallic chime
+          [0, 0.32].forEach(offset => {
+            const t = now + offset;
+            const sub = this.ctx.createOscillator();
+            const subGain = this.ctx.createGain();
+            sub.type = 'sine';
+            sub.frequency.setValueAtTime(150, t);
+            sub.frequency.exponentialRampToValueAtTime(55, t + 0.22);
+            subGain.gain.setValueAtTime(0.95, t);
+            subGain.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+            sub.connect(subGain);
+            subGain.connect(this.compressor);
+            sub.start(t); sub.stop(t + 0.26);
+
+            const chime = this.ctx.createOscillator();
+            const cGain = this.ctx.createGain();
+            chime.type = 'triangle';
+            chime.frequency.setValueAtTime(1567.98, t + 0.04);
+            cGain.gain.setValueAtTime(0.001, t + 0.04);
+            cGain.gain.exponentialRampToValueAtTime(0.7, t + 0.05);
+            cGain.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+            chime.connect(cGain);
+            cGain.connect(this.compressor);
+            chime.start(t + 0.04); chime.stop(t + 0.29);
+          });
         } else {
-          if (timerLeft <= 0) timerLeft = timerTotal;
-          timerHandle = setInterval(() => {
-            timerLeft = Math.max(0, timerLeft - 1);
-            renderTimer();
-            if (timerLeft === 0) {
-              clearInterval(timerHandle);
-              timerHandle = null;
-              renderTimer();
-              startRingingOverlay("المؤقت");
-            }
-          }, 1000);
-          renderTimer();
-        }
-      };
-      $("timer-reset-btn").onclick = () => {
-        clearInterval(timerHandle);
-        timerHandle = null;
-        timerLeft = timerTotal;
-        renderTimer();
-      };
-
-      // In-App Account Auth (Username + 4-digit PIN)
-      function setAuthMode(register) {
-        isRegisterMode = register;
-        $("tab-register").classList.toggle("active", register);
-        $("tab-login").classList.toggle("active", !register);
-        $("auth-submit-btn").textContent = register ? "إنشاء الحساب" : "تسجيل الدخول";
-        $("auth-error").classList.add("hidden");
-      }
-      $("tab-register").onclick = () => setAuthMode(true);
-      $("tab-login").onclick = () => setAuthMode(false);
-
-      $("auth-submit-btn").onclick = async () => {
-        const username = normalizeUsername($("auth-username").value);
-        const password = $("auth-password").value.trim();
-        const errEl = $("auth-error");
-        errEl.classList.add("hidden");
-
-        if (!/^[a-z0-9_]{3,24}$/.test(username)) {
-          errEl.textContent = "اسم المستخدم يجب أن يكون 3 إلى 24 حرفاً إنجليزياً أو أرقاماً";
-          errEl.classList.remove("hidden");
-          return;
-        }
-        if (!/^\S{4,32}$/.test(password)) {
-          errEl.textContent = "كلمة المرور يجب أن تكون 4 أرقام أو أحرف على الأقل";
-          errEl.classList.remove("hidden");
-          return;
-        }
-
-        if (isRegisterMode) {
-          if (accounts.some((a) => a.username === username)) {
-            errEl.textContent = `اسم المستخدم @${username} مستخدم بالفعل`;
-            errEl.classList.remove("hidden");
-            return;
-          }
-          const salt = crypto.getRandomValues(new Uint8Array(16));
-          const hash = await hashPassword(password, salt);
-          const acc = { uid: "u_" + Date.now(), username, salt: btoa(String.fromCharCode(...salt)), hash };
-          accounts.push(acc);
-          writeJson(STORAGE.accounts, accounts);
-          activeUid = acc.uid;
-          localStorage.setItem(STORAGE.activeUid, activeUid);
-          $("auth-username").value = "";
-          $("auth-password").value = "";
-          showToast(`تم إنشاء الحساب @${username} بنجاح`);
-          renderPeople();
-          renderSettings();
-        } else {
-          const acc = accounts.find((a) => a.username === username);
-          if (!acc) {
-            errEl.textContent = `لا يوجد حساب باسم @${username}`;
-            errEl.classList.remove("hidden");
-            return;
-          }
-          const salt = Uint8Array.from(atob(acc.salt), (c) => c.charCodeAt(0));
-          const candidate = await hashPassword(password, salt);
-          if (candidate !== acc.hash) {
-            errEl.textContent = "كلمة المرور غير صحيحة";
-            errEl.classList.remove("hidden");
-            return;
-          }
-          activeUid = acc.uid;
-          localStorage.setItem(STORAGE.activeUid, activeUid);
-          $("auth-username").value = "";
-          $("auth-password").value = "";
-          showToast(`مرحباً بعودتك @${username}`);
-          renderPeople();
-          renderSettings();
-        }
-      };
-
-      $("signout-btn").onclick = () => {
-        activeUid = null;
-        localStorage.removeItem(STORAGE.activeUid);
-        showToast("تم تسجيل الخروج");
-        renderPeople();
-        renderSettings();
-      };
-
-      function renderSettings() {
-        const me = currentAccount();
-        $("settings-people-sub").textContent = me ? `@${me.username}` : "إنشاء حساب أو تسجيل الدخول";
-      }
-
-      function renderPeople() {
-        const me = currentAccount();
-        $("people-auth-card").classList.toggle("hidden", !!me);
-        $("people-signed-in").classList.toggle("hidden", !me);
-        if (!me) return;
-        $("active-handle").textContent = `@${me.username}`;
-
-        const reqBox = $("requests-container");
-        reqBox.replaceChildren();
-        connections.filter((c) => c.toUid === me.uid && c.status === "pending").forEach((req) => {
-          const card = document.createElement("div");
-          card.className = "glass row";
-          card.style.padding = "14px 16px";
-          const name = document.createElement("span");
-          name.dir = "ltr";
-          name.textContent = `@${req.fromUsername}`;
-          const btns = document.createElement("div");
-          btns.style.cssText = "display:flex; gap:8px;";
-          const ok = document.createElement("button");
-          ok.className = "btn btn-accent";
-          ok.textContent = "موافقة";
-          ok.onclick = () => { req.status = "approved"; writeJson(STORAGE.connections, connections); renderPeople(); };
-          const no = document.createElement("button");
-          no.className = "btn";
-          no.textContent = "رفض";
-          no.onclick = () => { req.status = "declined"; writeJson(STORAGE.connections, connections); renderPeople(); };
-          btns.append(ok, no);
-          card.append(name, btns);
-          reqBox.appendChild(card);
-        });
-
-        const contactsBox = $("contacts-container");
-        contactsBox.replaceChildren();
-        const approved = connections.filter((c) => c.status === "approved" && (c.fromUid === me.uid || c.toUid === me.uid));
-        if (!approved.length) {
-          const empty = document.createElement("div");
-          empty.className = "glass-subtle muted";
-          empty.style.cssText = "padding: 20px; text-align: center;";
-          empty.textContent = "لم تضف أي شخص بعد — ابحث باسم المستخدم أعلاه.";
-          contactsBox.appendChild(empty);
-        } else {
-          approved.forEach((c) => {
-            const other = c.fromUid === me.uid ? c.toUsername : c.fromUsername;
-            const card = document.createElement("div");
-            card.className = "glass row";
-            card.style.cssText = "padding: 16px; cursor: pointer;";
-            const name = document.createElement("div");
-            name.dir = "ltr";
-            name.style.fontWeight = "600";
-            name.textContent = `@${other}`;
-            const badge = document.createElement("span");
-            badge.className = "muted";
-            badge.textContent = "اضغط للتنبيه";
-            card.onclick = () => { selectedConnection = c; showView("ring"); };
-            card.append(name, badge);
-            contactsBox.appendChild(card);
+          // Crisp bright polyphonic arpeggio
+          [1046.5, 1318.5, 1567.98, 2093].forEach((freq, i) => {
+            const t = now + i * 0.1;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, t);
+            gain.gain.setValueAtTime(0.001, t);
+            gain.gain.exponentialRampToValueAtTime(0.8, t + 0.01);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+            osc.connect(gain);
+            gain.connect(this.compressor);
+            osc.start(t); osc.stop(t + 0.26);
           });
         }
       }
 
-      $("search-btn").onclick = () => {
-        const me = currentAccount();
-        if (!me) return;
-        const q = normalizeUsername($("search-input").value);
-        const box = $("search-result");
-        box.replaceChildren();
-        const found = accounts.find((a) => a.username === q);
-        if (!found || found.uid === me.uid) {
-          const msg = document.createElement("div");
-          msg.className = "glass-subtle muted";
-          msg.style.cssText = "padding: 12px; text-align: center;";
-          msg.textContent = found ? "هذا هو حسابك الحالي" : "لا يوجد حساب بهذا الاسم";
-          box.appendChild(msg);
-          return;
-        }
-        const card = document.createElement("div");
-        card.className = "glass row";
-        card.style.padding = "12px 16px";
-        const label = document.createElement("span");
-        label.dir = "ltr";
-        label.textContent = `@${found.username}`;
-        const add = document.createElement("button");
-        add.className = "btn btn-accent";
-        add.textContent = "إضافة";
-        add.onclick = () => {
-          connections.push({ id: "c_" + Date.now(), fromUid: me.uid, fromUsername: me.username, toUid: found.uid, toUsername: found.username, status: "pending" });
-          writeJson(STORAGE.connections, connections);
-          box.replaceChildren();
-          $("search-input").value = "";
-          showToast(`تم إرسال طلب إضافة إلى @${found.username}`);
-          renderPeople();
-        };
-        card.append(label, add);
-        box.appendChild(card);
-      };
-
-      function renderRemoteRing() {
-        const me = currentAccount();
-        if (!me || !selectedConnection) return;
-        const other = selectedConnection.fromUid === me.uid ? selectedConnection.toUsername : selectedConnection.fromUsername;
-        $("ring-target-handle").textContent = `@${other}`;
-        const latest = rings.find((r) => r.connectionId === selectedConnection.id && r.fromUid === me.uid);
-        $("ring-status-pill").textContent = !latest ? "جاهز للتنبيه" : latest.status === "ringing" ? "جاري الرنين الآن..." : "تم إيقاف المنبّه ✓";
+      playTactileClick() {
+        try {
+          this.init();
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(520, now);
+          osc.frequency.exponentialRampToValueAtTime(180, now + 0.06);
+          gain.gain.setValueAtTime(0.28, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+          osc.connect(gain);
+          gain.connect(this.compressor);
+          osc.start(now);
+          osc.stop(now + 0.07);
+        } catch (e) {}
       }
 
-      $("big-ring-btn").onclick = () => {
-        const me = currentAccount();
-        if (!me || !selectedConnection) return;
-        const otherUid = selectedConnection.fromUid === me.uid ? selectedConnection.toUid : selectedConnection.fromUid;
-        const otherName = selectedConnection.fromUid === me.uid ? selectedConnection.toUsername : selectedConnection.fromUsername;
-        const ring = { id: "r_" + Date.now(), connectionId: selectedConnection.id, fromUid: me.uid, toUid: otherUid, toUsername: otherName, status: "ringing", createdAt: Date.now() };
-        rings.unshift(ring);
-        writeJson(STORAGE.rings, rings);
-        renderRemoteRing();
-        startRingingOverlay("منبّه", ring.id);
-      };
+      startLoop(toneId, vibrate) {
+        this.stop();
+        this.playPattern(toneId);
+        this.loopTimer = setInterval(() => this.playPattern(toneId), 950);
+        if (vibrate && navigator.vibrate) {
+          navigator.vibrate([350, 200, 350, 200]);
+          this.vibTimer = setInterval(() => navigator.vibrate([350, 200, 350, 200]), 1100);
+        }
+      }
 
-      applyTheme(prefs.theme);
+      preview(toneId) {
+        this.stop();
+        this.playPattern(toneId);
+        this.loopTimer = setInterval(() => this.playPattern(toneId), 950);
+        this.previewTimer = setTimeout(() => this.stop(), 2800);
+      }
+
+      stop() {
+        clearInterval(this.loopTimer);
+        clearTimeout(this.previewTimer);
+        clearInterval(this.vibTimer);
+        this.loopTimer = null;
+        if (navigator.vibrate) navigator.vibrate(0);
+      }
+    }
+
+    const audioEngine = new LoudAlarmEngine();
+
+    // ---------------- 2. APPLICATION STATE ----------------
+    const DAYS_AR = ['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'];
+    const state = {
+      tab: 'alarm',
+      theme: 'system',
+      tone: 'radar',
+      volume: 100,
+      vibration: true,
+      alarms: [
+        { id: 'a1', time: '06:30', label: '', days: [0, 1, 2, 3, 4], tone: 'default', enabled: true },
+        { id: 'a2', time: '07:15', label: '', days: [0, 1, 2, 3, 4, 5, 6], tone: 'default', enabled: false },
+      ],
+      editingAlarmId: null,
+      selectedModalDays: [0, 1, 2, 3, 4, 5, 6],
+      previewingToneId: null,
+      lastTriggeredMinute: null,
+      activeAlarmContext: null, // { type: 'local' | 'timer' | 'remote' | 'sim', ringDocId? }
+
+      // Firebase & People State
+      firebaseReady: false,
+      user: null,
+      myUsername: null,
+      profiles: [],
+      connections: [],
+      rings: [],
+      activeTargetUsername: null,
+      activeOutgoingRingId: null,
+      seenActivityCount: 0,
+    };
+
+    // ---------------- 3. FIREBASE INITIALIZATION ----------------
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'saah-alarm-app';
+    let db = null;
+    let auth = null;
+
+    async function initFirebase() {
+      try {
+        if (typeof __firebase_config === 'undefined') {
+          document.getElementById('cloud-status-text').textContent = 'وضع محلي';
+          return;
+        }
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        // RULE 3: Auth BEFORE any Firestore queries
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        state.user = auth.currentUser;
+        if (!state.user) return;
+        state.firebaseReady = true;
+        document.getElementById('cloud-status-text').textContent = 'متصل سحابياً';
+
+        attachFirestoreListeners();
+      } catch (err) {
+        console.error('Firebase init error:', err);
+        document.getElementById('cloud-status-text').textContent = 'وضع محلي';
+      }
+    }
+
+    function attachFirestoreListeners() {
+      if (!state.user || !db) return;
+
+      // RULE 1 & 2: Strict public paths, simple collection() queries, filter in memory
+      const profilesRef = collection(db, 'artifacts', appId, 'public', 'data', 'saah_profiles');
+      onSnapshot(profilesRef, (snap) => {
+        state.profiles = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        if (!state.myUsername) {
+          const mine = state.profiles.find(p => p.uid === state.user.uid);
+          if (mine) {
+            state.myUsername = mine.username;
+            renderPeopleUI();
+          }
+        } else {
+          renderPeopleUI();
+        }
+      }, (err) => console.error('Profiles listener error:', err));
+
+      const connRef = collection(db, 'artifacts', appId, 'public', 'data', 'saah_connections');
+      onSnapshot(connRef, (snap) => {
+        state.connections = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        renderPeopleUI();
+      }, (err) => console.error('Connections listener error:', err));
+
+      const ringsRef = collection(db, 'artifacts', appId, 'public', 'data', 'saah_rings');
+      onSnapshot(ringsRef, (snap) => {
+        state.rings = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        handleIncomingAndOutgoingRings();
+        renderPeopleUI();
+      }, (err) => console.error('Rings listener error:', err));
+    }
+
+    // ---------------- 4. REAL-TIME RING HANDLING ----------------
+    const handledRingIds = new Set();
+
+    function handleIncomingAndOutgoingRings() {
+      if (!state.myUsername) return;
+
+      // Check for incoming live ring
+      const incoming = state.rings
+        .filter(r => r.toUsername === state.myUsername && r.status === 'ringing')
+        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))[0];
+
+      if (incoming && !handledRingIds.has(incoming.id)) {
+        handledRingIds.add(incoming.id);
+        triggerDisguisedAlarm({ type: 'remote', ringDocId: incoming.id });
+      }
+
+      // Update outgoing ring UI if currently on target screen
+      if (state.activeTargetUsername) {
+        updateRemoteRingScreenStatus();
+      }
+
+      // Update activity badge
+      const myDismissedSent = state.rings.filter(r => r.fromUsername === state.myUsername && r.status === 'dismissed');
+      const hasNew = myDismissedSent.length > state.seenActivityCount;
+      document.getElementById('activity-dot').classList.toggle('hidden', !hasNew);
+      document.getElementById('settings-people-badge').classList.toggle('hidden', !hasNew);
+    }
+
+    // ---------------- 5. PEOPLE & ACCOUNT ACTIONS ----------------
+    window.claimOrLoginUsername = async function () {
+      const raw = document.getElementById('setup-username').value.trim().toLowerCase().replace(/^@/, '').replace(/[^a-z0-9_]/g, '');
+      const pin = document.getElementById('setup-pin').value.trim();
+
+      if (raw.length < 3) {
+        showToast('أدخل اسم مستخدم (3 أحرف إنجليزية على الأقل)');
+        return;
+      }
+
+      if (!state.firebaseReady || !state.user) {
+        state.myUsername = raw;
+        renderPeopleUI();
+        showToast(`تم الحفظ محلياً: @${raw}`);
+        return;
+      }
+
+      const existing = state.profiles.find(p => p.username === raw);
+      if (existing) {
+        if (existing.pin && existing.pin !== pin) {
+          showToast('الاسم مستخدم بالفعل أو الرمز غير صحيح');
+          return;
+        }
+        // Log into existing username from this device
+        await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'saah_profiles', existing.id), {
+          uid: state.user.uid,
+          updatedAt: Date.now()
+        });
+        state.myUsername = raw;
+        renderPeopleUI();
+        showToast(`مرحباً بعودتك @${raw}`);
+      } else {
+        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'saah_profiles', raw), {
+          username: raw,
+          pin: pin || '',
+          uid: state.user.uid,
+          createdAt: Date.now()
+        });
+        state.myUsername = raw;
+        renderPeopleUI();
+        showToast(`تم تسجيل @${raw} بنجاح`);
+      }
+    };
+
+    window.switchAccountPrompt = function () {
+      state.myUsername = null;
+      document.getElementById('setup-username').value = '';
+      document.getElementById('setup-pin').value = '';
+      renderPeopleUI();
+    };
+
+    window.copyMyUsername = function () {
+      if (!state.myUsername) return;
+      const el = document.createElement('textarea');
+      el.value = '@' + state.myUsername;
+      document.body.appendChild(el);
+      el.select();
+      document.execCommand('copy');
+      document.body.removeChild(el);
+      showToast('تم نسخ اسم المستخدم');
+    };
+
+    window.handleUserSearch = function () {
+      const q = document.getElementById('search-user-input').value.trim().toLowerCase().replace(/^@/, '');
+      const box = document.getElementById('search-results-container');
+      if (!q) {
+        box.classList.add('hidden');
+        return;
+      }
+
+      const matches = state.profiles.filter(p =>
+        p.username !== state.myUsername &&
+        p.username.includes(q)
+      );
+
+      box.classList.remove('hidden');
+      if (matches.length === 0) {
+        box.innerHTML = `<div class="glass-subtle rounded-2xl p-3 text-xs text-[var(--text-muted)] text-center">لا توجد نتائج مطابقة</div>`;
+        return;
+      }
+
+      box.innerHTML = matches.map(p => {
+        const existingConn = state.connections.find(c =>
+          (c.from === state.myUsername && c.to === p.username) ||
+          (c.from === p.username && c.to === state.myUsername)
+        );
+        let btnHtml = `<button onclick="sendConnectionRequest('${p.username}')" class="px-3.5 py-1.5 rounded-full text-xs font-medium text-white tactile" style="background: var(--accent);">إضافة</button>`;
+        if (existingConn) {
+          btnHtml = existingConn.status === 'approved'
+            ? `<span class="text-xs text-emerald-500 font-medium">مضاف</span>`
+            : `<span class="text-xs text-[var(--text-muted)]">قيد الانتظار</span>`;
+        }
+        return `
+          <div class="glass-card rounded-2xl p-3.5 flex items-center justify-between">
+            <span class="text-sm font-medium" dir="ltr">@${p.username}</span>
+            ${btnHtml}
+          </div>
+        `;
+      }).join('');
+    };
+
+    window.sendConnectionRequest = async function (targetUsername) {
+      if (!state.user || !state.myUsername || !db) return;
+      const connId = [state.myUsername, targetUsername].sort().join('__');
+      await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'saah_connections', connId), {
+        from: state.myUsername,
+        to: targetUsername,
+        status: 'pending',
+        createdAt: Date.now()
+      });
+      document.getElementById('search-user-input').value = '';
+      document.getElementById('search-results-container').classList.add('hidden');
+      showToast(`تم إرسال طلب إضافة إلى @${targetUsername}`);
+    };
+
+    window.respondToRequest = async function (connId, accept) {
+      if (!state.user || !db) return;
+      await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'saah_connections', connId), {
+        status: accept ? 'approved' : 'declined',
+        updatedAt: Date.now()
+      });
+      showToast(accept ? 'تمت الموافقة على الإضافة' : 'تم رفض الطلب');
+    };
+
+    window.openRemoteRingView = function (targetUsername) {
+      state.activeTargetUsername = targetUsername;
+      hideAllViews();
+      document.getElementById('view-remote-ring').classList.remove('hidden');
+      document.getElementById('target-user-name').textContent = '@' + targetUsername;
+      updateRemoteRingScreenStatus();
+    };
+
+    window.sendRemoteRing = async function () {
+      audioEngine.playTactileClick();
+      if (!state.activeTargetUsername) return;
+
+      // Instant visual feedback
+      document.getElementById('remote-shockwaves').classList.remove('hidden');
+      document.getElementById('big-ring-svg').classList.add('animate-bell');
+      document.getElementById('big-ring-text').textContent = 'جاري الرنين...';
+      document.getElementById('remote-status-pill').textContent = 'جاري الرنين عند الطرف الثاني...';
+
+      if (!state.user || !db || !state.myUsername) {
+        showToast('وضع محلي: استخدم زر محاكاة لتجربة الشاشة');
+        return;
+      }
+
+      try {
+        const docRef = await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'saah_rings'), {
+          fromUsername: state.myUsername,
+          toUsername: state.activeTargetUsername,
+          status: 'ringing',
+          createdAt: Date.now()
+        });
+        state.activeOutgoingRingId = docRef.id;
+      } catch (e) {
+        console.error(e);
+        showToast('تعذر إرسال التنبيه');
+      }
+    };
+
+    function updateRemoteRingScreenStatus() {
+      const target = state.activeTargetUsername;
+      if (!target) return;
+
+      const latestRing = state.rings
+        .filter(r => r.fromUsername === state.myUsername && r.toUsername === target)
+        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))[0];
+
+      const waves = document.getElementById('remote-shockwaves');
+      const icon = document.getElementById('big-ring-svg');
+      const btnText = document.getElementById('big-ring-text');
+      const pill = document.getElementById('remote-status-pill');
+
+      if (latestRing && latestRing.status === 'ringing') {
+        waves.classList.remove('hidden');
+        icon.classList.add('animate-bell');
+        btnText.textContent = 'جاري الرنين...';
+        pill.textContent = 'جاري الرنين الآن...';
+        pill.style.color = 'var(--accent)';
+      } else if (latestRing && latestRing.status === 'dismissed') {
+        waves.classList.add('hidden');
+        icon.classList.remove('animate-bell');
+        btnText.textContent = 'اضغط للتنبيه';
+        pill.textContent = `تم الإيقاف • ${formatShortTime(latestRing.dismissedAt || latestRing.createdAt)}`;
+        pill.style.color = '#10B981';
+      } else {
+        waves.classList.add('hidden');
+        icon.classList.remove('animate-bell');
+        btnText.textContent = 'اضغط للتنبيه';
+        pill.textContent = 'جاهز للتنبيه';
+        pill.style.color = 'var(--text-secondary)';
+      }
+    }
+
+    function renderPeopleUI() {
+      const setupCard = document.getElementById('account-setup-card');
+      const authArea = document.getElementById('people-authenticated-area');
+
+      if (!state.myUsername) {
+        setupCard.classList.remove('hidden');
+        authArea.classList.add('hidden');
+        return;
+      }
+
+      setupCard.classList.add('hidden');
+      authArea.classList.remove('hidden');
+      document.getElementById('my-username-label').textContent = '@' + state.myUsername;
+
+      // Incoming Requests
+      const incoming = state.connections.filter(c => c.to === state.myUsername && c.status === 'pending');
+      const incSection = document.getElementById('incoming-requests-section');
+      const incList = document.getElementById('incoming-requests-list');
+      if (incoming.length > 0) {
+        incSection.classList.remove('hidden');
+        incList.innerHTML = incoming.map(c => `
+          <div class="glass-card rounded-2xl p-3.5 flex items-center justify-between">
+            <span class="text-sm font-medium" dir="ltr">@${c.from}</span>
+            <div class="flex gap-2">
+              <button onclick="respondToRequest('${c.id}', true)" class="px-3 py-1.5 rounded-full text-xs font-semibold text-white tactile" style="background: var(--accent);">موافقة</button>
+              <button onclick="respondToRequest('${c.id}', false)" class="px-3 py-1.5 rounded-full glass-subtle text-xs text-[var(--text-muted)] tactile">رفض</button>
+            </div>
+          </div>
+        `).join('');
+      } else {
+        incSection.classList.add('hidden');
+      }
+
+      // Approved Contacts
+      const approved = state.connections.filter(c =>
+        c.status === 'approved' && (c.from === state.myUsername || c.to === state.myUsername)
+      );
+      const listEl = document.getElementById('approved-people-list');
+      const emptyEl = document.getElementById('approved-people-empty');
+
+      if (approved.length === 0) {
+        listEl.innerHTML = '';
+        emptyEl.classList.remove('hidden');
+      } else {
+        emptyEl.classList.add('hidden');
+        listEl.innerHTML = approved.map(c => {
+          const other = c.from === state.myUsername ? c.to : c.from;
+          const lastRing = state.rings
+            .filter(r => r.fromUsername === state.myUsername && r.toUsername === other)
+            .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))[0];
+
+          let sub = 'جاهز للتنبيه';
+          if (lastRing) {
+            sub = lastRing.status === 'ringing'
+              ? 'جاري الرنين الآن...'
+              : `تم الإيقاف • ${formatShortTime(lastRing.dismissedAt || lastRing.createdAt)}`;
+          }
+
+          return `
+            <button onclick="openRemoteRingView('${other}')" class="w-full glass-card rounded-3xl p-4 flex items-center justify-between text-right tactile hover:border-[var(--accent)]/40">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full glass-subtle flex items-center justify-center text-sm font-semibold text-[var(--accent)] uppercase">
+                  ${other.charAt(0)}
+                </div>
+                <div>
+                  <div class="text-sm font-semibold" dir="ltr">@${other}</div>
+                  <div class="text-[11px] text-[var(--text-muted)] mt-0.5">${sub}</div>
+                </div>
+              </div>
+              <div class="w-9 h-9 rounded-full glass-subtle flex items-center justify-center text-[var(--accent)]">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0"/></svg>
+              </div>
+            </button>
+          `;
+        }).join('');
+      }
+
+      // Render In-App Activity Log
+      const logs = state.rings
+        .filter(r => r.fromUsername === state.myUsername && r.status === 'dismissed')
+        .sort((a, b) => (b.dismissedAt || 0) - (a.dismissedAt || 0));
+
+      const actList = document.getElementById('activity-list');
+      if (logs.length === 0) {
+        actList.innerHTML = `<div class="text-[var(--text-muted)] text-center py-2">لا يوجد نشاط مسجل بعد</div>`;
+      } else {
+        actList.innerHTML = logs.map(l => `
+          <div class="p-2.5 rounded-2xl glass-subtle flex items-center justify-between">
+            <span>تم استلام التنبيه وإيقافه بواسطة <strong dir="ltr">@${l.toUsername}</strong></span>
+            <span class="text-[10px] text-[var(--text-muted)] mr-2 shrink-0">${formatShortTime(l.dismissedAt || l.createdAt)}</span>
+          </div>
+        `).join('');
+      }
+    }
+
+    window.toggleActivityPanel = function () {
+      const panel = document.getElementById('activity-panel');
+      panel.classList.toggle('hidden');
+      if (!panel.classList.contains('hidden')) {
+        const myDismissed = state.rings.filter(r => r.fromUsername === state.myUsername && r.status === 'dismissed');
+        state.seenActivityCount = myDismissed.length;
+        document.getElementById('activity-dot').classList.add('hidden');
+        document.getElementById('settings-people-badge').classList.add('hidden');
+      }
+    };
+
+    // ---------------- 6. DISGUISED FULL-SCREEN ALARM ----------------
+    window.triggerDisguisedAlarm = function (context) {
+      state.activeAlarmContext = context;
+      document.getElementById('overlay-label').textContent = (context && context.label) ? context.label : 'منبّه';
+      document.getElementById('disguised-alarm-overlay').classList.remove('hidden');
+      const toneToPlay = (context && context.tone && context.tone !== 'default') ? context.tone : state.tone;
+      audioEngine.startLoop(toneToPlay, state.vibration);
+    };
+
+    window.stopDisguisedAlarm = async function () {
+      audioEngine.stop();
+      document.getElementById('disguised-alarm-overlay').classList.add('hidden');
+
+      if (state.activeAlarmContext && state.activeAlarmContext.type === 'remote' && state.activeAlarmContext.ringDocId && db && state.user) {
+        try {
+          await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'saah_rings', state.activeAlarmContext.ringDocId), {
+            status: 'dismissed',
+            dismissedAt: Date.now()
+          });
+        } catch (e) { console.error(e); }
+      }
+      state.activeAlarmContext = null;
+    };
+
+    window.snoozeDisguisedAlarm = function () {
+      audioEngine.stop();
+      document.getElementById('disguised-alarm-overlay').classList.add('hidden');
+      showToast('تم تفعيل الغفوة لمدة 5 دقائق');
+      const ctx = state.activeAlarmContext;
+      setTimeout(() => {
+        if (ctx) triggerDisguisedAlarm({ type: 'local', label: 'غفوة' });
+      }, 5 * 60 * 1000);
+    };
+
+    // ---------------- 7. CLOCK & LOCAL ALARMS ----------------
+    function updateClock() {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      const time24 = `${hh}:${mm}`;
+
+      const h12 = String(now.getHours() % 12 || 12).padStart(2, '0');
+      const displayTime = `${h12}:${mm}`;
+
+      document.getElementById('live-clock').textContent = displayTime;
+      document.getElementById('overlay-clock').textContent = displayTime;
+
+      const days = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+      const months = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+      document.getElementById('live-date').textContent = `${days[now.getDay()]}، ${now.getDate()} ${months[now.getMonth()]}`;
+
+      // Check local alarms
+      if (state.lastTriggeredMinute !== time24) {
+        const match = state.alarms.find(a => a.enabled && a.time === time24 && a.days.includes(now.getDay()));
+        if (match) {
+          state.lastTriggeredMinute = time24;
+          triggerDisguisedAlarm({ type: 'local', label: match.label || 'منبّه', tone: match.tone || 'default' });
+        }
+      }
+      updateNextAlarmCountdown(now);
+    }
+
+    function updateNextAlarmCountdown(now) {
+      const enabled = state.alarms.filter(a => a.enabled);
+      const badge = document.getElementById('next-alarm-countdown');
+      if (enabled.length === 0) {
+        badge.textContent = 'لا يوجد منبّه مفعّل';
+        return;
+      }
+      let minDiff = Infinity;
+      enabled.forEach(a => {
+        const [ah, am] = a.time.split(':').map(Number);
+        const target = new Date(now);
+        target.setHours(ah, am, 0, 0);
+        if (target <= now) target.setDate(target.getDate() + 1);
+        const diff = target - now;
+        if (diff < minDiff) minDiff = diff;
+      });
+      const hrs = Math.floor(minDiff / 3600000);
+      const mins = Math.floor((minDiff % 3600000) / 60000);
+      badge.textContent = hrs > 0 ? `المنبّه القادم بعد ${hrs} ساعة و ${mins} دقيقة` : `المنبّه القادم بعد ${mins} دقيقة`;
+    }
+
+    function renderAlarms() {
+      const list = document.getElementById('alarms-list');
+      const empty = document.getElementById('alarms-empty');
+      if (state.alarms.length === 0) {
+        list.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+      list.innerHTML = state.alarms.map(a => {
+        const [hh, mm] = a.time.split(':').map(Number);
+        const period = hh >= 12 ? 'م' : 'ص';
+        const h12 = String(hh % 12 || 12).padStart(2, '0');
+        const daysText = a.days.length === 7 ? 'يومياً' : a.days.map(d => DAYS_AR[d]).join(' · ');
+
+        return `
+          <div class="glass-card rounded-[28px] p-4 flex items-center justify-between transition-opacity ${a.enabled ? 'opacity-100' : 'opacity-55'}">
+            <button onclick="openAlarmModal('${a.id}')" class="flex-1 text-right focus:outline-none">
+              <div class="flex items-baseline gap-1.5">
+                <span class="tabular-nums text-[34px] leading-none font-light">${h12}:${String(mm).padStart(2, '0')}</span>
+                <span class="text-xs font-medium text-[var(--text-muted)]">${period}</span>
+              </div>
+              <div class="text-xs text-[var(--text-muted)] mt-1.5">${a.label ? a.label + ' · ' : ''}${daysText}</div>
+            </button>
+            <div class="flex items-center gap-3 mr-3">
+              <button onclick="deleteAlarm('${a.id}')" class="p-1.5 text-[var(--text-muted)] hover:text-rose-400 transition-colors" aria-label="حذف">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+              </button>
+              <button onclick="toggleAlarm('${a.id}')" class="w-12 h-7 rounded-full p-1 flex items-center switch-track" style="background: ${a.enabled ? 'var(--accent)' : 'var(--glass-border)'};">
+                <span class="w-5 h-5 rounded-full bg-white shadow-sm switch-thumb ${a.enabled ? '-translate-x-5' : 'translate-x-0'}"></span>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+    window.openAlarmModal = function (alarmId = null) {
+      state.editingAlarmId = alarmId;
+      const titleEl = document.getElementById('alarm-modal-title');
+      const delBtn = document.getElementById('modal-delete-alarm-btn');
+
+      if (alarmId) {
+        const existing = state.alarms.find(a => a.id === alarmId);
+        if (!existing) return;
+        titleEl.textContent = 'تعديل المنبّه';
+        delBtn.classList.remove('hidden');
+        document.getElementById('modal-alarm-time').value = existing.time;
+        document.getElementById('modal-alarm-label').value = existing.label || '';
+        document.getElementById('modal-alarm-tone').value = existing.tone || 'default';
+        state.selectedModalDays = [...existing.days];
+      } else {
+        titleEl.textContent = 'إضافة منبّه جديد';
+        delBtn.classList.add('hidden');
+        document.getElementById('modal-alarm-time').value = '07:30';
+        document.getElementById('modal-alarm-label').value = '';
+        document.getElementById('modal-alarm-tone').value = 'default';
+        state.selectedModalDays = [0, 1, 2, 3, 4, 5, 6];
+      }
+
+      renderModalDays();
+      document.getElementById('alarm-modal').classList.remove('hidden');
+    };
+    window.closeAlarmModal = function () {
+      state.editingAlarmId = null;
+      document.getElementById('alarm-modal').classList.add('hidden');
+    };
+    function renderModalDays() {
+      document.getElementById('modal-days-row').innerHTML = DAYS_AR.map((d, idx) => {
+        const active = state.selectedModalDays.includes(idx);
+        return `<button onclick="toggleModalDay(${idx})" class="py-2 rounded-xl font-medium transition-all ${active ? 'text-white' : 'glass-subtle text-[var(--text-muted)]'}" style="${active ? 'background: var(--accent);' : ''}">${d}</button>`;
+      }).join('');
+    }
+    window.toggleModalDay = function (idx) {
+      if (state.selectedModalDays.includes(idx)) {
+        state.selectedModalDays = state.selectedModalDays.filter(d => d !== idx);
+      } else {
+        state.selectedModalDays.push(idx);
+      }
+      renderModalDays();
+    };
+    window.saveAlarmFromModal = function () {
+      const time = document.getElementById('modal-alarm-time').value || '07:30';
+      const label = document.getElementById('modal-alarm-label').value.trim();
+      const tone = document.getElementById('modal-alarm-tone').value || 'default';
+      const days = state.selectedModalDays.length ? [...state.selectedModalDays] : [0,1,2,3,4,5,6];
+
+      if (state.editingAlarmId) {
+        const existing = state.alarms.find(a => a.id === state.editingAlarmId);
+        if (existing) {
+          existing.time = time;
+          existing.label = label;
+          existing.tone = tone;
+          existing.days = days;
+          existing.enabled = true;
+        }
+        showToast('تم تحديث المنبّه');
+      } else {
+        state.alarms.unshift({
+          id: 'a_' + Date.now(),
+          time,
+          label,
+          tone,
+          days,
+          enabled: true
+        });
+        showToast('تمت إضافة المنبّه');
+      }
+
+      document.getElementById('modal-alarm-label').value = '';
+      closeAlarmModal();
+      renderAlarms();
+      updateClock();
+    };
+
+    window.deleteEditingAlarm = function () {
+      if (!state.editingAlarmId) return;
+      deleteAlarm(state.editingAlarmId);
+      closeAlarmModal();
+      showToast('تم حذف المنبّه');
+    };
+
+    // ---------------- 8. TIMER LOGIC ----------------
+    let timerTotal = 300;
+    let timerLeft = 300;
+    let timerHandle = null;
+
+    function renderTimer() {
+      const h = Math.floor(timerLeft / 3600);
+      const m = Math.floor((timerLeft % 3600) / 60);
+      const s = timerLeft % 60;
+      document.getElementById('timer-display').textContent = `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+      const circ = 666.02;
+      const ratio = timerTotal > 0 ? timerLeft / timerTotal : 0;
+      document.getElementById('timer-ring').style.strokeDashoffset = circ * (1 - ratio);
+    }
+
+    window.setTimerPreset = function (sec) {
+      if (timerHandle) return;
+      timerTotal = sec;
+      timerLeft = sec;
+      document.getElementById('t-hours').value = Math.floor(sec / 3600);
+      document.getElementById('t-minutes').value = Math.floor((sec % 3600) / 60);
+      document.getElementById('t-seconds').value = sec % 60;
+      renderTimer();
+    };
+
+    window.syncTimerInputs = function () {
+      if (timerHandle) return;
+      const h = Math.max(0, parseInt(document.getElementById('t-hours').value) || 0);
+      const m = Math.max(0, parseInt(document.getElementById('t-minutes').value) || 0);
+      const s = Math.max(0, parseInt(document.getElementById('t-seconds').value) || 0);
+      timerTotal = h * 3600 + m * 60 + s;
+      timerLeft = timerTotal;
+      renderTimer();
+    };
+
+    window.toggleTimer = function () {
+      const btn = document.getElementById('timer-start-btn');
+      const badge = document.getElementById('timer-state-badge');
+      if (timerHandle) {
+        clearInterval(timerHandle);
+        timerHandle = null;
+        btn.textContent = 'استئناف';
+        badge.textContent = 'متوقف مؤقتاً';
+      } else {
+        if (timerLeft <= 0) syncTimerInputs();
+        if (timerLeft <= 0) return;
+        btn.textContent = 'إيقاف مؤقت';
+        badge.textContent = 'يعمل';
+        timerHandle = setInterval(() => {
+          timerLeft--;
+          renderTimer();
+          if (timerLeft <= 0) {
+            clearInterval(timerHandle);
+            timerHandle = null;
+            btn.textContent = 'بدء';
+            badge.textContent = 'انتهى';
+            triggerDisguisedAlarm({ type: 'timer', label: 'المؤقت' });
+          }
+        }, 1000);
+      }
+    };
+
+    window.resetTimer = function () {
+      clearInterval(timerHandle);
+      timerHandle = null;
+      document.getElementById('timer-start-btn').textContent = 'بدء';
+      document.getElementById('timer-state-badge').textContent = 'جاهز';
+      syncTimerInputs();
+    };
+
+    // ---------------- 9. SETTINGS, THEME & NAVIGATION ----------------
+    window.setTheme = function (mode) {
+      state.theme = mode;
+      const html = document.documentElement;
+      if (mode === 'dark') html.classList.add('dark');
+      else if (mode === 'light') html.classList.remove('dark');
+      else html.classList.toggle('dark', window.matchMedia('(prefers-color-scheme: dark)').matches);
+
+      ['system', 'light', 'dark'].forEach(t => {
+        const el = document.getElementById(`theme-${t}`);
+        el.className = t === mode
+          ? 'py-2 rounded-xl transition-all glass-strong text-[var(--text-primary)] shadow-sm'
+          : 'py-2 rounded-xl transition-all text-[var(--text-muted)]';
+      });
+    };
+
+    window.updateVolume = function (val) {
+      state.volume = Number(val);
+      document.getElementById('volume-pct').textContent = `${val}%`;
+      audioEngine.setVolume(state.volume);
+    };
+
+    window.toggleVibration = function () {
+      state.vibration = !state.vibration;
+      document.getElementById('vib-switch').style.background = state.vibration ? 'var(--accent)' : 'var(--glass-border)';
+      document.getElementById('vib-thumb').className = `w-5 h-5 rounded-full bg-white shadow-sm switch-thumb ${state.vibration ? '-translate-x-5' : 'translate-x-0'}`;
+    };
+
+    window.openToneModal = function () {
+      document.getElementById('tone-options-list').innerHTML = TONES.map(t => {
+        const isPlaying = state.previewingToneId === t.id;
+        return `
+        <div class="w-full p-3.5 rounded-2xl flex items-center justify-between text-right transition-all ${state.tone === t.id ? 'glass-card border-[var(--accent)]' : 'glass-subtle'}">
+          <button onclick="selectTone('${t.id}')" class="flex-1 text-right focus:outline-none">
+            <div class="text-sm font-medium">${t.name}</div>
+            <div class="text-[11px] text-[var(--text-muted)]">${t.desc}</div>
+          </button>
+          <div class="flex items-center gap-2.5 mr-3">
+            <button onclick="toggleTonePreview('${t.id}')" class="px-2.5 py-1 rounded-full glass-subtle text-[11px] font-medium ${isPlaying ? 'text-[var(--accent)]' : 'text-[var(--text-secondary)]'} tactile">
+              ${isPlaying ? 'إيقاف' : 'معاينة'}
+            </button>
+            <button onclick="selectTone('${t.id}')" class="w-4 h-4 rounded-full border-2 flex items-center justify-center ${state.tone === t.id ? 'border-[var(--accent)]' : 'border-[var(--text-muted)]'}">
+              ${state.tone === t.id ? '<span class="w-2 h-2 rounded-full" style="background: var(--accent);"></span>' : ''}
+            </button>
+          </div>
+        </div>
+      `;
+      }).join('');
+      document.getElementById('tone-modal').classList.remove('hidden');
+    };
+
+    window.toggleTonePreview = function (id) {
+      if (state.previewingToneId === id) {
+        audioEngine.stop();
+        state.previewingToneId = null;
+      } else {
+        state.previewingToneId = id;
+        audioEngine.preview(id);
+        setTimeout(() => {
+          if (state.previewingToneId === id) {
+            state.previewingToneId = null;
+            if (!document.getElementById('tone-modal').classList.contains('hidden')) openToneModal();
+          }
+        }, 2850);
+      }
+      openToneModal();
+    };
+
+    window.selectTone = function (id) {
+      state.tone = id;
+      const t = TONES.find(x => x.id === id);
+      document.getElementById('current-tone-label').textContent = t ? t.name : id;
+      state.previewingToneId = id;
+      audioEngine.preview(id);
+      openToneModal();
+    };
+
+    window.closeToneModal = function () {
+      audioEngine.stop();
+      state.previewingToneId = null;
+      document.getElementById('tone-modal').classList.add('hidden');
+    };
+
+    window.previewCurrentTone = function () {
+      audioEngine.preview(state.tone);
+    };
+
+    function hideAllViews() {
+      ['view-alarm', 'view-timer', 'view-settings', 'view-people', 'view-remote-ring'].forEach(id => {
+        document.getElementById(id).classList.add('hidden');
+      });
+    }
+
+    window.switchTab = function (tab) {
+      state.tab = tab;
+      hideAllViews();
+      document.getElementById(`view-${tab}`).classList.remove('hidden');
+
+      const order = ['alarm', 'timer', 'settings'];
+      const idx = order.indexOf(tab);
+      const pill = document.getElementById('dock-active-pill');
+      // In RTL, index 0 is right-most (0%), index 1 is -100%, index 2 is -200%
+      pill.style.transform = `translateX(${-idx * 100}%)`;
+
+      order.forEach(t => {
+        const btn = document.getElementById(`dock-${t}`);
+        btn.className = t === tab
+          ? 'relative z-10 py-2.5 flex flex-col items-center justify-center gap-0.5 text-[var(--accent)] transition-colors'
+          : 'relative z-10 py-2.5 flex flex-col items-center justify-center gap-0.5 text-[var(--text-muted)] transition-colors';
+      });
+    };
+
+    window.openPeopleView = function () {
+      hideAllViews();
+      document.getElementById('view-people').classList.remove('hidden');
+      renderPeopleUI();
+    };
+
+    function formatShortTime(ts) {
+      if (!ts) return '';
+      const d = new Date(ts);
+      const h = d.getHours() % 12 || 12;
+      const m = String(d.getMinutes()).padStart(2, '0');
+      return `${h}:${m} ${d.getHours() >= 12 ? 'م' : 'ص'}`;
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    // ---------------- INIT ----------------
+    window.addEventListener('load', () => {
+      setTheme('system');
       renderAlarms();
       renderTimer();
-      renderSettings();
-    })();
+      updateClock();
+      setInterval(updateClock, 1000);
+      initFirebase();
+    });
   </script>
 </body>
 </html>

@@ -6,7 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.alarm.AlarmPlaybackService
 import com.example.alarm.LoudAlarmEngine
 import com.example.data.ConnectionItem
-import com.example.data.LocalAccountRepository
+import com.example.data.FirestoreRepository
 import com.example.data.LocalAlarmStore
 import com.example.data.RemoteRingItem
 import com.example.data.TriggerSource
@@ -47,11 +47,10 @@ data class PeopleSearchState(
 )
 
 /**
- * In-app People & Remote Ring ViewModel powered exclusively by native username + password/PIN
- * accounts created inside the app (ZERO Google Sign-In dependencies).
+ * In-app People & Remote Ring ViewModel powered by Firestore
  */
 class SaahViewModel(
-    private val repository: LocalAccountRepository,
+    private val repository: FirestoreRepository,
     private val localStore: LocalAlarmStore,
     private val appContext: Context
 ) : ViewModel() {
@@ -163,8 +162,8 @@ class SaahViewModel(
 
     fun registerAccount(rawUsername: String, rawPassword: String) {
         _authError.value = null
-        repository.registerAccount(rawUsername, rawPassword)
-            .onSuccess { profile ->
+        repository.registerAccount(rawUsername, rawPassword) { result ->
+            result.onSuccess { profile ->
                 initializedRingWatch = false
                 knownDismissedRingIds.clear()
                 _searchState.value = PeopleSearchState()
@@ -173,12 +172,13 @@ class SaahViewModel(
             .onFailure { err ->
                 _authError.value = err.localizedMessage ?: "تعذر إنشاء الحساب"
             }
+        }
     }
 
     fun loginAccount(rawUsername: String, rawPassword: String) {
         _authError.value = null
-        repository.loginAccount(rawUsername, rawPassword)
-            .onSuccess { profile ->
+        repository.loginAccount(rawUsername, rawPassword) { result ->
+            result.onSuccess { profile ->
                 initializedRingWatch = false
                 knownDismissedRingIds.clear()
                 _searchState.value = PeopleSearchState()
@@ -187,6 +187,7 @@ class SaahViewModel(
             .onFailure { err ->
                 _authError.value = err.localizedMessage ?: "تعذر تسجيل الدخول"
             }
+        }
     }
 
     fun signOut() {
@@ -208,7 +209,7 @@ class SaahViewModel(
     }
 
     fun searchUserExact() {
-        val clean = LocalAccountRepository.normalizeUsername(_searchState.value.query)
+        val clean = FirestoreRepository.normalizeUsername(_searchState.value.query)
         if (clean.length < 3) {
             _searchState.value = _searchState.value.copy(
                 error = "أدخل 3 أحرف إنجليزية على الأقل للبحث",
@@ -217,55 +218,60 @@ class SaahViewModel(
             )
             return
         }
-        val found = repository.findProfileByUsername(clean)
-        val myUid = currentProfile.value?.uid
-        _searchState.value = when {
-            found == null -> _searchState.value.copy(result = null, notFound = true, error = null)
-            found.uid == myUid -> _searchState.value.copy(
-                result = null,
-                notFound = false,
-                error = "هذا هو حسابك الحالي"
-            )
-            else -> _searchState.value.copy(result = found, notFound = false, error = null)
+        repository.findProfileByUsername(clean) { found ->
+            val myUid = currentProfile.value?.uid
+            _searchState.value = when {
+                found == null -> _searchState.value.copy(result = null, notFound = true, error = null)
+                found.uid == myUid -> _searchState.value.copy(
+                    result = null,
+                    notFound = false,
+                    error = "هذا هو حسابك الحالي"
+                )
+                else -> _searchState.value.copy(result = found, notFound = false, error = null)
+            }
         }
     }
 
     fun sendConnectionRequest(target: UserProfile) {
-        repository.sendConnectionRequest(target)
-            .onSuccess {
+        repository.sendConnectionRequest(target) { result ->
+            result.onSuccess {
                 _searchState.value = PeopleSearchState()
                 showToast("تم إرسال طلب إضافة إلى @${target.username}")
             }
             .onFailure { err ->
                 showToast(err.localizedMessage ?: "تعذر إرسال الطلب")
             }
+        }
     }
 
     fun respondToConnection(connId: String, approve: Boolean) {
-        repository.respondToConnection(connId, approve)
-            .onSuccess {
+        repository.respondToConnection(connId, approve) { result ->
+            result.onSuccess {
                 showToast(if (approve) "تمت الموافقة على الإضافة" else "تم رفض الطلب")
             }
             .onFailure { err ->
                 showToast(err.localizedMessage ?: "تعذر تحديث الطلب")
             }
+        }
     }
 
     fun removeConnection(connId: String) {
-        repository.removeConnection(connId)
-            .onSuccess { showToast("تمت إزالة الشخص من القائمة") }
+        repository.removeConnection(connId) { result ->
+            result.onSuccess { showToast("تمت إزالة الشخص من القائمة") }
             .onFailure { err -> showToast(err.localizedMessage ?: "تعذر إزالة الشخص") }
+        }
     }
 
     fun sendRemoteRing(connection: ConnectionItem) {
         LoudAlarmEngine.playTactileClick()
-        repository.sendRemoteRing(connection)
-            .onSuccess {
+        repository.sendRemoteRing(connection) { result ->
+            result.onSuccess {
                 showToast("تم إرسال التنبيه إلى @${connection.otherUsername(currentProfile.value?.uid.orEmpty())}")
             }
             .onFailure { err ->
                 showToast(err.localizedMessage ?: "تعذر إرسال التنبيه")
             }
+        }
     }
 
     fun markActivitySeen(currentDismissedCount: Int) {

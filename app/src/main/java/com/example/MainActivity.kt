@@ -47,8 +47,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import com.example.alarm.RemoteRingListenerService
 import com.example.data.ConnectionItem
-import com.example.data.LocalAccountRepository
+import com.example.data.FirestoreRepository
 import com.example.data.LocalAlarmStore
 import com.example.data.UiState
 import com.example.ui.components.FloatingGlassDock
@@ -106,7 +110,7 @@ private fun SaahAppRoot() {
             initializer {
                 val app = checkNotNull(this[APPLICATION_KEY])
                 SaahViewModel(
-                    repository = LocalAccountRepository.getInstance(app),
+                    repository = FirestoreRepository.getInstance(app),
                     localStore = LocalAlarmStore(app),
                     appContext = app.applicationContext
                 )
@@ -154,9 +158,22 @@ private fun SaahAppRoot() {
 
     var activeScreen by remember { mutableStateOf<ActiveScreen>(ActiveScreen.Alarm) }
 
+    // Request Battery Optimizations exception and start listener if signed in
     LaunchedEffect(currentProfile?.uid) {
-        if (currentProfile == null && activeScreen is ActiveScreen.RemoteRing) {
-            activeScreen = ActiveScreen.People
+        if (currentProfile?.uid != null) {
+            RemoteRingListenerService.start(context)
+            
+            val pm = context.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager
+            if (!pm.isIgnoringBatteryOptimizations(context.packageName)) {
+                try {
+                    val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                        data = Uri.parse("package:${context.packageName}")
+                    }
+                    context.startActivity(intent)
+                } catch (e: Exception) {}
+            }
+        } else {
+            RemoteRingListenerService.stop(context)
         }
     }
 
