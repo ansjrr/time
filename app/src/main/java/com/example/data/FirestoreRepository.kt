@@ -16,7 +16,13 @@ import javax.crypto.spec.PBEKeySpec
 class FirestoreRepository private constructor(context: Context) {
 
     private val appContext = context.applicationContext
-    private val db = FirebaseFirestore.getInstance()
+    private val auth = com.google.firebase.auth.FirebaseAuth.getInstance()
+    private val db: FirebaseFirestore = try {
+        val app = com.google.firebase.FirebaseApp.getInstance()
+        FirebaseFirestore.getInstance(app, DB_NAME)
+    } catch (_: Exception) {
+        FirebaseFirestore.getInstance()
+    }
     private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     private val _currentProfile = MutableStateFlow<UserProfile?>(null)
@@ -33,23 +39,35 @@ class FirestoreRepository private constructor(context: Context) {
     private var accountListener: ListenerRegistration? = null
 
     init {
-        val savedUsername = prefs.getString(KEY_ACTIVE_USERNAME, null)
-        if (!savedUsername.isNullOrBlank()) {
-            val localProfile = UserProfile(savedUsername, savedUsername, savedUsername, 0L, 0L)
-            _currentProfile.value = localProfile
-            listenToUserData(savedUsername)
+        ensureAuth {
+            val savedUsername = prefs.getString(KEY_ACTIVE_USERNAME, null)
+            if (!savedUsername.isNullOrBlank()) {
+                val localProfile = UserProfile(savedUsername, savedUsername, savedUsername, 0L, 0L)
+                _currentProfile.value = localProfile
+                listenToUserData(savedUsername)
 
-            // Sync fresh profile data from Firestore
-            db.collection(COL_ACCOUNTS).document(savedUsername).get()
-                .addOnSuccessListener { doc ->
-                    if (doc.exists()) {
-                        val username = doc.getString("username") ?: savedUsername
-                        val createdAt = doc.getLong("createdAtMillis") ?: 0L
-                        val updatedAt = doc.getLong("updatedAtMillis") ?: 0L
-                        val profile = UserProfile(username, username, username, createdAt, updatedAt)
-                        _currentProfile.value = profile
+                // Sync fresh profile data from Firestore
+                db.collection(COL_ACCOUNTS).document(savedUsername).get()
+                    .addOnSuccessListener { doc ->
+                        if (doc.exists()) {
+                            val username = doc.getString("username") ?: savedUsername
+                            val createdAt = doc.getLong("createdAtMillis") ?: 0L
+                            val updatedAt = doc.getLong("updatedAtMillis") ?: 0L
+                            val profile = UserProfile(username, username, username, createdAt, updatedAt)
+                            _currentProfile.value = profile
+                        }
                     }
-                }
+            }
+        }
+    }
+
+    private fun ensureAuth(onReady: () -> Unit) {
+        if (auth.currentUser != null) {
+            onReady()
+        } else {
+            auth.signInAnonymously()
+                .addOnSuccessListener { onReady() }
+                .addOnFailureListener { onReady() }
         }
     }
 
@@ -140,101 +158,104 @@ class FirestoreRepository private constructor(context: Context) {
     }
 
     fun registerAccount(rawUsername: String, rawPassword: String, onResult: (Result<UserProfile>) -> Unit) {
-        val clean = normalizeUsername(rawUsername)
-        if (!USERNAME_REGEX.matches(clean)) {
-            onResult(Result.failure(IllegalArgumentException("اسم المستخدم يجب أن يكون من 3 إلى 24 حرفاً إنجليزياً أو أرقاماً أو (_)")))
-            return
-        }
-        val cleanPass = rawPassword.trim()
-        if (cleanPass.length < 4) {
-            onResult(Result.failure(IllegalArgumentException("كلمة المرور يجب أن تكون 4 أرقام أو أحرف على الأقل")))
-            return
-        }
+        ensureAuth {
+            val clean = normalizeUsername(rawUsername)
+            if (!USERNAME_REGEX.matches(clean)) {
+                onResult(Result.failure(IllegalArgumentException("اسم المستخدم يجب أن يكون من 3 إلى 24 حرفاً إنجليزياً أو أرقاماً أو (_)")))
+                return@ensureAuth
+            }
+            val cleanPass = rawPassword.trim()
+            if (cleanPass.length < 4) {
+                onResult(Result.failure(IllegalArgumentException("كلمة المرور يجب أن تكون 4 أرقام أو أحرف على الأقل")))
+                return@ensureAuth
+            }
 
-        fun doCreateAccount() {
-            val salt = generateSalt()
-            val hash = hashPassword(cleanPass, salt)
-            val now = System.currentTimeMillis()
+            fun doCreateAccount() {
+                val salt = generateSalt()
+                val hash = hashPassword(cleanPass, salt)
+                val now = System.currentTimeMillis()
 
-            val accountData = hashMapOf(
-                "username" to clean,
-                "pin" to cleanPass,
-                "saltBase64" to Base64.encodeToString(salt, Base64.NO_WRAP),
-                "hashBase64" to Base64.encodeToString(hash, Base64.NO_WRAP),
-                "createdAtMillis" to now,
-                "updatedAtMillis" to now
-            )
+                val accountData = hashMapOf(
+                    "username" to clean,
+                    "pin" to cleanPass,
+                    "saltBase64" to Base64.encodeToString(salt, Base64.NO_WRAP),
+                    "hashBase64" to Base64.encodeToString(hash, Base64.NO_WRAP),
+                    "createdAtMillis" to now,
+                    "updatedAtMillis" to now
+                )
 
-            db.collection(COL_ACCOUNTS).document(clean).set(accountData)
-            val profile = UserProfile(clean, clean, clean, now, now)
-            setActiveUsername(clean)
-            _currentProfile.value = profile
-            onResult(Result.success(profile))
-        }
+                db.collection(COL_ACCOUNTS).document(clean).set(accountData)
+                val profile = UserProfile(clean, clean, clean, now, now)
+                setActiveUsername(clean)
+                _currentProfile.value = profile
+                onResult(Result.success(profile))
+            }
 
-        db.collection(COL_ACCOUNTS).document(clean).get()
-            .addOnSuccessListener { doc ->
-                if (doc.exists()) {
-                    onResult(Result.failure(IllegalStateException("اسم المستخدم @$clean مستخدم بالفعل")))
-                } else {
+            db.collection(COL_ACCOUNTS).document(clean).get()
+                .addOnSuccessListener { doc ->
+                    if (doc.exists()) {
+                        onResult(Result.failure(IllegalStateException("اسم المستخدم @$clean مستخدم بالفعل")))
+                    } else {
+                        doCreateAccount()
+                    }
+                }
+                .addOnFailureListener {
                     doCreateAccount()
                 }
-            }
-            .addOnFailureListener {
-                // If offline or network check fails, proceed offline & queue for Firestore sync
-                doCreateAccount()
-            }
+        }
     }
 
     fun loginAccount(rawUsername: String, rawPassword: String, onResult: (Result<UserProfile>) -> Unit) {
-        val clean = normalizeUsername(rawUsername)
-        val cleanPass = rawPassword.trim()
-        if (clean.isBlank() || cleanPass.isBlank()) {
-            onResult(Result.failure(IllegalArgumentException("أدخل اسم المستخدم وكلمة المرور")))
-            return
-        }
+        ensureAuth {
+            val clean = normalizeUsername(rawUsername)
+            val cleanPass = rawPassword.trim()
+            if (clean.isBlank() || cleanPass.isBlank()) {
+                onResult(Result.failure(IllegalArgumentException("أدخل اسم المستخدم وكلمة المرور")))
+                return@ensureAuth
+            }
 
-        db.collection(COL_ACCOUNTS).document(clean).get()
-            .addOnSuccessListener { doc ->
-                if (!doc.exists()) {
-                    onResult(Result.failure(IllegalStateException("لا يوجد حساب باسم @$clean")))
-                    return@addOnSuccessListener
-                }
+            db.collection(COL_ACCOUNTS).document(clean).get()
+                .addOnSuccessListener { doc ->
+                    if (!doc.exists()) {
+                        onResult(Result.failure(IllegalStateException("لا يوجد حساب باسم @$clean")))
+                        return@addOnSuccessListener
+                    }
 
-                val storedPin = doc.getString("pin") ?: ""
-                val saltStr = doc.getString("saltBase64") ?: ""
-                val hashStr = doc.getString("hashBase64") ?: ""
+                    val storedPin = doc.getString("pin") ?: ""
+                    val saltStr = doc.getString("saltBase64") ?: ""
+                    val hashStr = doc.getString("hashBase64") ?: ""
 
-                var isValid = false
-                if (storedPin.isNotEmpty() && storedPin == cleanPass) {
-                    isValid = true
-                } else if (saltStr.isNotEmpty() && hashStr.isNotEmpty()) {
-                    val salt = Base64.decode(saltStr, Base64.NO_WRAP)
-                    val expectedHash = Base64.decode(hashStr, Base64.NO_WRAP)
-                    val candidateHash = hashPassword(cleanPass, salt)
-                    if (MessageDigest.isEqual(expectedHash, candidateHash)) {
+                    var isValid = false
+                    if (storedPin.isNotEmpty() && storedPin == cleanPass) {
                         isValid = true
+                    } else if (saltStr.isNotEmpty() && hashStr.isNotEmpty()) {
+                        val salt = Base64.decode(saltStr, Base64.NO_WRAP)
+                        val expectedHash = Base64.decode(hashStr, Base64.NO_WRAP)
+                        val candidateHash = hashPassword(cleanPass, salt)
+                        if (MessageDigest.isEqual(expectedHash, candidateHash)) {
+                            isValid = true
+                        }
+                    }
+
+                    if (!isValid) {
+                        onResult(Result.failure(IllegalStateException("كلمة المرور غير صحيحة")))
+                    } else {
+                        val profile = UserProfile(
+                            id = clean,
+                            username = clean,
+                            uid = clean,
+                            createdAtMillis = doc.getLong("createdAtMillis") ?: 0L,
+                            updatedAtMillis = doc.getLong("updatedAtMillis") ?: 0L
+                        )
+                        setActiveUsername(clean)
+                        _currentProfile.value = profile
+                        onResult(Result.success(profile))
                     }
                 }
-
-                if (!isValid) {
-                    onResult(Result.failure(IllegalStateException("كلمة المرور غير صحيحة")))
-                } else {
-                    val profile = UserProfile(
-                        id = clean,
-                        username = clean,
-                        uid = clean,
-                        createdAtMillis = doc.getLong("createdAtMillis") ?: 0L,
-                        updatedAtMillis = doc.getLong("updatedAtMillis") ?: 0L
-                    )
-                    setActiveUsername(clean)
-                    _currentProfile.value = profile
-                    onResult(Result.success(profile))
+                .addOnFailureListener { err ->
+                    onResult(Result.failure(err))
                 }
-            }
-            .addOnFailureListener { err ->
-                onResult(Result.failure(err))
-            }
+        }
     }
 
     fun signOut() {
@@ -427,6 +448,7 @@ class FirestoreRepository private constructor(context: Context) {
         private const val PREFS_NAME = "saah_local_accounts_v1"
         private const val KEY_ACTIVE_USERNAME = "active_username"
 
+        private const val DB_NAME = "ai-studio-android-de1a97f2-190f-4b6f-b016-fdc275714dc4"
         private const val COL_ACCOUNTS = "accounts"
         private const val COL_CONNECTIONS = "connections"
         private const val COL_RINGS = "rings"

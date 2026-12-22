@@ -948,7 +948,12 @@
         const firebaseConfig = JSON.parse(__firebase_config);
         const app = initializeApp(firebaseConfig);
         auth = getAuth(app);
-        db = getFirestore(app);
+        const DB_NAME = "ai-studio-android-de1a97f2-190f-4b6f-b016-fdc275714dc4";
+        try {
+          db = getFirestore(app, DB_NAME);
+        } catch (_e) {
+          db = getFirestore(app);
+        }
 
         // RULE 3: Auth BEFORE any Firestore queries
         if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
