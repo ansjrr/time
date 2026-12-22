@@ -1,13 +1,10 @@
 # ساعة (Saah) — تطبيق المنبّه والمؤقت
 
-تطبيق منبّه ومؤقت لأندرويد بتصميم زجاجي نظيف (Liquid Glass) باللغة العربية.
+تطبيق منبّه ومؤقت بتصميم زجاجي نظيف (Liquid Glass) باللغة العربية لأندرويد والويب.
 
-## رابط التحميل المباشر (APK)
+## الروابط المباشرة
 
-بعد أول تشغيل لـ **GitHub Actions**، سيكون رابط التحميل المباشر الدائم لأحدث نسخة APK هو:
-
-```text
-https://github.com/<اسم-حسابك>/<اسم-المستودع>/releases/latest/download/saah-app.apk
-```
-
-كما يمكنك تحميل النسخة مباشرة من قسم **Releases** في هذا المستودع.
+- **موقع الويب (GitHub Pages):**
+  `https://ansjrr.github.io/time/`
+- **رابط التحميل المباشر لملف APK (GitHub Releases):**
+  `https://github.com/ansjrr/time/releases/latest/download/saah-app.apk`
