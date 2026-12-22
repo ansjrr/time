@@ -105,6 +105,7 @@ jobs:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           channelId: live
           projectId: gen-lang-client-0998304845
+        continue-on-error: true
 
       - name: Print live URLs
         run: |
