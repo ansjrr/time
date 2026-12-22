@@ -121,7 +121,7 @@ class FirestoreRepository private constructor(context: Context) {
             return
         }
         val cleanPass = rawPassword.trim()
-        if (!PASSWORD_REGEX.matches(cleanPass)) {
+        if (cleanPass.length < 4) {
             onResult(Result.failure(IllegalArgumentException("كلمة المرور يجب أن تكون 4 أرقام أو أحرف على الأقل")))
             return
         }
@@ -376,7 +376,6 @@ class FirestoreRepository private constructor(context: Context) {
         private const val COL_RINGS = "rings"
 
         private val USERNAME_REGEX = Regex("^[a-z0-9_]{3,24}$")
-        private val PASSWORD_REGEX = Regex("^\\\\S{4,32}$")
 
         @Volatile
         private var INSTANCE: FirestoreRepository? = null
