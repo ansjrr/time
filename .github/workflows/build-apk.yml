@@ -1,0 +1,115 @@
+name: Build APK & Deploy Website
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-and-deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle 9.3.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.3.1"
+
+      - name: Accept Android SDK licenses
+        run: |
+          yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+
+      - name: Prepare debug signing keystore
+        run: |
+          if [ -f debug.keystore.base64 ]; then
+            base64 -d debug.keystore.base64 > debug.keystore
+          elif [ ! -f debug.keystore ]; then
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+      - name: Build APK and stage for web hosting
+        run: |
+          if [ -f ./gradlew ]; then
+            chmod +x ./gradlew
+            ./gradlew :app:assembleDebug --no-daemon
+          else
+            gradle :app:assembleDebug --no-daemon
+          fi
+          mkdir -p web
+          cp app/build/outputs/apk/debug/app-debug.apk saah-app.apk
+          cp app/build/outputs/apk/debug/app-debug.apk web/saah-app.apk
+          test -s saah-app.apk
+          test -s web/saah-app.apk
+          ls -lh saah-app.apk web/saah-app.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: saah-app-apk
+          path: saah-app.apk
+
+      - name: Publish direct download release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest saah-app.apk --clobber
+          else
+            gh release create latest saah-app.apk \
+              --title "ساعة — أحدث نسخة جاهزة (APK)" \
+              --notes "رابط التحميل المباشر لتطبيق ساعة على أندرويد."
+          fi
+
+      - name: Check Firebase service account secret
+        id: check_firebase
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -n "$SA" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Deploy Website & APK to Firebase Hosting
+        if: steps.check_firebase.outputs.configured == 'true'
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          channelId: live
+          projectId: gen-lang-client-0998304845
+
+      - name: Print live URLs
+        run: |
+          echo "### روابط تطبيق ساعة الجاهزة" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "- الموقع: https://gen-lang-client-0998304845.web.app/" >> "$GITHUB_STEP_SUMMARY"
+          echo "- التحميل المباشر للـ APK: https://gen-lang-client-0998304845.web.app/saah-app.apk" >> "$GITHUB_STEP_SUMMARY"
+          echo "- GitHub Release: https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/saah-app.apk" >> "$GITHUB_STEP_SUMMARY"

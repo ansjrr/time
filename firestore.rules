@@ -1,0 +1,237 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUsername(name) {
+      return name is string && name.size() >= 3 && name.size() <= 24 && name.matches('^[a-z0-9_]+$');
+    }
+
+    function isValidTone(tone) {
+      return tone is string && tone in ['default', 'radar', 'piezo', 'twinbell', 'deeppulse', 'chime'];
+    }
+
+    // --- Entity Validators ---
+
+    function isValidAlarm(data) {
+      return data.keys().hasAll(['time', 'label', 'days', 'tone', 'enabled', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['time', 'label', 'days', 'tone', 'enabled', 'createdAt', 'updatedAt']) &&
+             data.time is string && data.time.size() == 5 && data.time.matches('^[0-2][0-9]:[0-5][0-9]$') &&
+             data.label is string && data.label.size() <= 80 &&
+             data.days is list && data.days.size() <= 7 && (data.days.size() == 0 || data.days[0] is int) &&
+             isValidTone(data.tone) &&
+             data.enabled is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidProfile(data) {
+      return data.keys().hasAll(['username', 'uid', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['username', 'uid', 'pinHash', 'createdAt', 'updatedAt']) &&
+             isValidUsername(data.username) &&
+             data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+             (!('pinHash' in data) || (data.pinHash is string && data.pinHash.size() == 64 && data.pinHash.matches('^[a-f0-9]{64}$'))) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidConnection(data) {
+      return data.keys().hasAll([
+               'fromUid', 'fromUsername', 'toUid', 'toUsername',
+               'participantUids', 'status', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'fromUid', 'fromUsername', 'toUid', 'toUsername',
+               'participantUids', 'status', 'createdAt', 'updatedAt'
+             ]) &&
+             data.fromUid is string && data.fromUid.size() >= 1 && data.fromUid.size() <= 128 &&
+             isValidUsername(data.fromUsername) &&
+             data.toUid is string && data.toUid.size() >= 1 && data.toUid.size() <= 128 &&
+             isValidUsername(data.toUsername) &&
+             data.fromUid != data.toUid &&
+             data.participantUids is list &&
+             data.participantUids.size() == 2 &&
+             data.participantUids[0] is string &&
+             data.fromUid in data.participantUids &&
+             data.toUid in data.participantUids &&
+             data.status is string && data.status in ['pending', 'approved', 'declined'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidRing(data) {
+      return data.keys().hasAll([
+               'connectionId', 'fromUid', 'fromUsername', 'toUid', 'toUsername',
+               'participantUids', 'status', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'connectionId', 'fromUid', 'fromUsername', 'toUid', 'toUsername',
+               'participantUids', 'status', 'createdAt', 'updatedAt', 'dismissedAt'
+             ]) &&
+             isValidId(data.connectionId) &&
+             data.fromUid is string && data.fromUid.size() >= 1 && data.fromUid.size() <= 128 &&
+             isValidUsername(data.fromUsername) &&
+             data.toUid is string && data.toUid.size() >= 1 && data.toUid.size() <= 128 &&
+             isValidUsername(data.toUsername) &&
+             data.fromUid != data.toUid &&
+             data.participantUids is list &&
+             data.participantUids.size() == 2 &&
+             data.participantUids[0] is string &&
+             data.fromUid in data.participantUids &&
+             data.toUid in data.participantUids &&
+             data.status is string && data.status in ['ringing', 'dismissed'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time &&
+             (!('dismissedAt' in data) || (data.dismissedAt is timestamp && data.dismissedAt <= request.time));
+    }
+
+    // --- Collection 1: Personal Alarms ---
+    match /users/{userId}/alarms/{alarmId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(alarmId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(alarmId) &&
+                       isValidAlarm(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(alarmId) &&
+                       isValidAlarm(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['time', 'label', 'days', 'tone', 'enabled', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(alarmId);
+    }
+
+    // --- Collection 2: Public Username Directory (Zero PII) ---
+    match /profiles/{username} {
+      // Exact handle lookup by authenticated users (no bulk directory scraping)
+      allow get: if isSignedIn() && isValidUsername(username);
+      // Users can only list their own claimed profile by uid
+      allow list: if isSignedIn() && resource.data.uid == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+                       isValidUsername(username) &&
+                       isValidProfile(incoming()) &&
+                       incoming().uid == request.auth.uid &&
+                       incoming().username == username;
+
+      allow update: if isSignedIn() &&
+                       isValidUsername(username) &&
+                       isValidProfile(incoming()) &&
+                       existing().uid == request.auth.uid &&
+                       incoming().uid == existing().uid &&
+                       incoming().username == existing().username &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['pinHash', 'updatedAt']);
+
+      allow delete: if isSignedIn() &&
+                       isValidUsername(username) &&
+                       existing().uid == request.auth.uid;
+    }
+
+    // --- Collection 3: People Connections ---
+    match /connections/{connId} {
+      allow list: if isSignedIn() && request.auth.uid in resource.data.participantUids;
+      allow get: if isSignedIn() && isValidId(connId) && request.auth.uid in existing().participantUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(connId) &&
+                       isValidConnection(incoming()) &&
+                       incoming().fromUid == request.auth.uid &&
+                       incoming().status == 'pending' &&
+                       exists(/databases/$(database)/documents/profiles/$(incoming().fromUsername)) &&
+                       exists(/databases/$(database)/documents/profiles/$(incoming().toUsername)) &&
+                       get(/databases/$(database)/documents/profiles/$(incoming().fromUsername)).data.uid == request.auth.uid &&
+                       get(/databases/$(database)/documents/profiles/$(incoming().toUsername)).data.uid == incoming().toUid;
+
+      allow update: if isSignedIn() &&
+                       isValidId(connId) &&
+                       isValidConnection(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().participantUids == existing().participantUids && (
+                         // Action 1: Receiver approves or declines a pending request
+                         (
+                           existing().status == 'pending' &&
+                           request.auth.uid == existing().toUid &&
+                           (incoming().status == 'approved' || incoming().status == 'declined') &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+                         ) ||
+                         // Action 2: Participant re-sends a previously declined request
+                         (
+                           existing().status == 'declined' &&
+                           request.auth.uid in existing().participantUids &&
+                           incoming().fromUid == request.auth.uid &&
+                           incoming().status == 'pending' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['fromUid', 'fromUsername', 'toUid', 'toUsername', 'status', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isSignedIn() &&
+                       isValidId(connId) &&
+                       request.auth.uid in existing().participantUids;
+    }
+
+    // --- Collection 4: Real-Time Remote Rings ---
+    match /rings/{ringId} {
+      allow list: if isSignedIn() && request.auth.uid in resource.data.participantUids;
+      allow get: if isSignedIn() && isValidId(ringId) && request.auth.uid in existing().participantUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(ringId) &&
+                       isValidRing(incoming()) &&
+                       incoming().fromUid == request.auth.uid &&
+                       incoming().status == 'ringing' &&
+                       !('dismissedAt' in incoming()) &&
+                       exists(/databases/$(database)/documents/connections/$(incoming().connectionId)) &&
+                       get(/databases/$(database)/documents/connections/$(incoming().connectionId)).data.status == 'approved' &&
+                       request.auth.uid in get(/databases/$(database)/documents/connections/$(incoming().connectionId)).data.participantUids &&
+                       incoming().toUid in get(/databases/$(database)/documents/connections/$(incoming().connectionId)).data.participantUids;
+
+      allow update: if isSignedIn() &&
+                       isValidId(ringId) &&
+                       isValidRing(incoming()) &&
+                       // Terminal state lock: once dismissed, immutable forever
+                       existing().status == 'ringing' &&
+                       incoming().connectionId == existing().connectionId &&
+                       incoming().fromUid == existing().fromUid &&
+                       incoming().fromUsername == existing().fromUsername &&
+                       incoming().toUid == existing().toUid &&
+                       incoming().toUsername == existing().toUsername &&
+                       incoming().participantUids == existing().participantUids &&
+                       incoming().createdAt == existing().createdAt &&
+                       // Action: Receiver dismisses ringing alarm
+                       request.auth.uid == existing().toUid &&
+                       incoming().status == 'dismissed' &&
+                       'dismissedAt' in incoming() &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'dismissedAt', 'updatedAt']);
+
+      allow delete: if false;
+    }
+  }
+}

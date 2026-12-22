@@ -1,0 +1,205 @@
+{
+  "entities": {
+    "Alarm": {
+      "title": "Alarm",
+      "description": "Personal scheduled alarm belonging to a user",
+      "type": "object",
+      "properties": {
+        "time": {
+          "type": "string",
+          "description": "24-hour time string formatted as HH:mm"
+        },
+        "label": {
+          "type": "string",
+          "description": "Optional alarm label (empty string defaults to منبّه in UI)"
+        },
+        "days": {
+          "type": "array",
+          "description": "Days of week integers 0 (Sunday) through 6 (Saturday)"
+        },
+        "tone": {
+          "type": "string",
+          "enum": ["default", "radar", "piezo", "twinbell", "deeppulse", "chime"],
+          "description": "Alarm tone identifier"
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether the alarm is currently active"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": ["time", "label", "days", "tone", "enabled", "createdAt", "updatedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Non-PII username directory mapping a unique @username to a Firebase Auth UID",
+      "type": "object",
+      "properties": {
+        "username": {
+          "type": "string",
+          "description": "Unique lowercase handle matching ^[a-z0-9_]{3,24}$"
+        },
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the account owning this handle"
+        },
+        "pinHash": {
+          "type": "string",
+          "description": "Optional SHA-256 hex digest of username and 4-digit PIN"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": ["username", "uid", "createdAt", "updatedAt"]
+    },
+    "Connection": {
+      "title": "Connection",
+      "description": "Connection request or approved link between two users for remote alarm ringing",
+      "type": "object",
+      "properties": {
+        "fromUid": {
+          "type": "string",
+          "description": "UID of the user who initiated the request"
+        },
+        "fromUsername": {
+          "type": "string",
+          "description": "Username of the user who initiated the request"
+        },
+        "toUid": {
+          "type": "string",
+          "description": "UID of the recipient user"
+        },
+        "toUsername": {
+          "type": "string",
+          "description": "Username of the recipient user"
+        },
+        "participantUids": {
+          "type": "array",
+          "description": "Two-element list containing both participant UIDs for scoped queries"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "declined"],
+          "description": "Connection request status"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": [
+        "fromUid",
+        "fromUsername",
+        "toUid",
+        "toUsername",
+        "participantUids",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RemoteRing": {
+      "title": "RemoteRing",
+      "description": "Real-time remote alarm trigger and dismissal confirmation between approved users",
+      "type": "object",
+      "properties": {
+        "connectionId": {
+          "type": "string",
+          "description": "Approved connection document ID authorizing this ring"
+        },
+        "fromUid": {
+          "type": "string",
+          "description": "UID of the sender"
+        },
+        "fromUsername": {
+          "type": "string",
+          "description": "Username of the sender"
+        },
+        "toUid": {
+          "type": "string",
+          "description": "UID of the receiver"
+        },
+        "toUsername": {
+          "type": "string",
+          "description": "Username of the receiver"
+        },
+        "participantUids": {
+          "type": "array",
+          "description": "Two-element list containing [fromUid, toUid]"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ringing", "dismissed"],
+          "description": "Live status of the remote alarm"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()"
+        },
+        "dismissedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Optional server timestamp set when the receiver stops the alarm"
+        }
+      },
+      "required": [
+        "connectionId",
+        "fromUid",
+        "fromUsername",
+        "toUid",
+        "toUsername",
+        "participantUids",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/alarms/{alarmId}": {
+      "schema": { "$ref": "#/entities/Alarm" },
+      "description": "User's personal scheduled alarms synced to Firestore"
+    },
+    "/profiles/{username}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Username lookup directory without PII"
+    },
+    "/connections/{connId}": {
+      "schema": { "$ref": "#/entities/Connection" },
+      "description": "Connection requests and approved contacts"
+    },
+    "/rings/{ringId}": {
+      "schema": { "$ref": "#/entities/RemoteRing" },
+      "description": "Real-time remote ring signals and in-app dismissal confirmations"
+    }
+  }
+}
