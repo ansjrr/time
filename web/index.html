@@ -925,7 +925,7 @@
       // Firebase & People State
       firebaseReady: false,
       user: null,
-      myUsername: null,
+      myUsername: localStorage.getItem('saah_active_username') || null,
       profiles: [],
       connections: [],
       rings: [],
@@ -976,15 +976,11 @@
       const profilesRef = collection(db, 'accounts');
       onSnapshot(profilesRef, (snap) => {
         state.profiles = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        if (!state.myUsername) {
-          const mine = state.profiles.find(p => p.uid === state.user.uid);
-          if (mine) {
-            state.myUsername = mine.username;
-            renderPeopleUI();
-          }
-        } else {
-          renderPeopleUI();
+        const savedName = localStorage.getItem('saah_active_username');
+        if (savedName) {
+          state.myUsername = savedName;
         }
+        renderPeopleUI();
       }, (err) => console.error('Profiles listener error:', err));
 
       const connRef = collection(db, 'connections');
@@ -1055,8 +1051,9 @@
         // Log into existing username from this device
         await updateDoc(doc(db, 'accounts', existing.id), {
           uid: state.user.uid,
-          updatedAt: Date.now()
+          updatedAtMillis: Date.now()
         });
+        localStorage.setItem('saah_active_username', raw);
         state.myUsername = raw;
         renderPeopleUI();
         showToast(`مرحباً بعودتك @${raw}`);
@@ -1068,6 +1065,7 @@
           createdAtMillis: Date.now(),
           updatedAtMillis: Date.now()
         });
+        localStorage.setItem('saah_active_username', raw);
         state.myUsername = raw;
         renderPeopleUI();
         showToast(`تم تسجيل @${raw} بنجاح`);
@@ -1075,6 +1073,7 @@
     };
 
     window.switchAccountPrompt = function () {
+      localStorage.removeItem('saah_active_username');
       state.myUsername = null;
       document.getElementById('setup-username').value = '';
       document.getElementById('setup-pin').value = '';
